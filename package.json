@@ -20,7 +20,7 @@
   },
   "scripts": {
     "start": "vite",
-    "build": "vite build && vite -c vite.config-umd.js build && tsc --ignoreConfig src/index.js --rootDir src --outDir dist --skipLibCheck --allowJS --declaration --declarationMap --emitDeclarationOnly",
+    "build": "vite build && vite -c vite.config-umd.js build && tsc src/index.js --outDir dist --skipLibCheck --allowJS --declaration --declarationMap --emitDeclarationOnly",
     "prepublishOnly": "npm run build",
     "lint": "eslint --ext .js,.html . && prettier \"**/*.(js|html)\" --check --ignore-path .gitignore",
     "format": "eslint --ext .js,.html . --fix && prettier \"**/*.(js|html)\" --write --ignore-path .gitignore",
@@ -57,7 +57,7 @@
     "prettier": "^3.10.1",
     "rollup-plugin-peer-deps-external": "^2.2.4",
     "storybook": "10.6.9",
-    "typescript": "^7.0.2",
+    "typescript": "^5.9.3",
     "vite": "8.4.0",
     "vitest": "^5.1.2"
   },

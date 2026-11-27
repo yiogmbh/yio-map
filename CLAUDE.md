@@ -22,7 +22,7 @@ npm run storybook
 - Tests run in a real headless Chromium via `@vitest/browser-playwright` (`vitest.config.js`), not jsdom; use `vitest/browser` (`page`, `userEvent`). `npx vitest` skips the `pretest` type-check — run `npx tsc --noEmit` separately when touching types/JSDoc.
 - The dev server optionally proxies `/api/` to `API_TARGET` with a session `COOKIE` from `.env` (see `.env.example`, `vite.config.js`); rewrites absolute API URLs in JSON responses to `/`.
 - Prettier: single quotes, `arrowParens: avoid`. Husky + lint-staged run eslint/prettier on commit.
-- TypeScript 7: the build's declaration step runs `tsc --ignoreConfig … --rootDir src` so `.d.ts` files land at `dist/*.d.ts` (matching `exports.types`); don't drop either flag.
+- TypeScript is held at 5.9: TS 7 infers stricter types from the JSDoc (e.g. `sourceLayerVisibility: null`, `lang: string | null` clashing with `HTMLElement.lang`), which breaks consumers' type checks, and it writes declarations to `dist/src/`. Fix the JSDoc and check the emitted `.d.ts` before upgrading.
 - `tsconfig` uses `module: NodeNext`: JSON imports need `with { type: 'json' }` (see `YioAttribution.js`); relative imports need the `.js` extension.
 
 ## Release
