@@ -1,5 +1,6 @@
 import Control from 'ol/control/Control.js';
 import { toLonLat } from 'ol/proj.js';
+import { unByKey } from 'ol/Observable.js';
 import { AddressSearch } from './AddressSearch.js';
 
 export default class AddressSearchControl extends Control {
@@ -25,17 +26,26 @@ export default class AddressSearchControl extends Control {
     this.searchElement.lang = value;
   }
 
+  /** @type {import('ol/events.js').EventsKey | null} */
+  #centerListenerKey = null;
+
   setMap(map) {
     super.setMap(map);
+    if (this.#centerListenerKey) {
+      unByKey(this.#centerListenerKey);
+      this.#centerListenerKey = null;
+    }
     if (map) {
       const view = map.getView();
-      const center = view.getCenter();
-      if (center) {
-        this.searchElement.mapCenter = toLonLat(center);
-      }
-      view.on('change:center', () => {
-        this.searchElement.mapCenter = view.getCenter();
-      });
+      const updateMapCenter = () => {
+        const center = view.getCenter();
+        if (center) {
+          // the search expects [lon, lat], the view uses EPSG:3857
+          this.searchElement.mapCenter = toLonLat(center);
+        }
+      };
+      updateMapCenter();
+      this.#centerListenerKey = view.on('change:center', updateMapCenter);
     }
   }
 }
