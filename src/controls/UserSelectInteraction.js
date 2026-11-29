@@ -35,10 +35,9 @@ export default class UserSelectInteraction extends Interaction {
     if (currentMap) {
       currentMap.removeLayer(this.#layer);
     }
-    if (!map) {
-      return;
+    if (map) {
+      map.addLayer(this.#layer);
     }
-    map.addLayer(this.#layer);
     super.setMap(map);
   }
 
@@ -98,7 +97,8 @@ export default class UserSelectInteraction extends Interaction {
     if (event.type === 'pointermove') {
       this.#handlePointerMove(event);
     }
-    if (event.type === 'click') {
+    // singleclick is not fired for the clicks of a double click (zoom)
+    if (event.type === 'singleclick') {
       return this.#handleClick(event);
     }
     return true;

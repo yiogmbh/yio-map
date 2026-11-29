@@ -33,10 +33,9 @@ export default class UserPinInteraction extends Interaction {
     if (currentMap) {
       currentMap.removeLayer(this.#layer);
     }
-    if (!map) {
-      return;
+    if (map) {
+      map.addLayer(this.#layer);
     }
-    map.addLayer(this.#layer);
     super.setMap(map);
   }
 
@@ -95,7 +94,8 @@ export default class UserPinInteraction extends Interaction {
    * @returns {boolean}
    */
   handleEvent(event) {
-    if (event.type === 'click') {
+    // singleclick is not fired for the clicks of a double click (zoom)
+    if (event.type === 'singleclick') {
       this.#handleClick(event);
     }
     return true;

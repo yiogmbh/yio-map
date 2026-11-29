@@ -141,7 +141,7 @@ export class AddressSearch extends LitElement {
         return [parseFloat(match[1]), parseFloat(match[2])];
       }
     }
-    if (doc.geo instanceof String) {
+    if (typeof doc.geo === 'string') {
       const match = doc.geo.match(/POINT\s*\(\s*([\d.]+)\s+([\d.]+)\s*\)/i);
       if (match) {
         return [parseFloat(match[1]), parseFloat(match[2])];

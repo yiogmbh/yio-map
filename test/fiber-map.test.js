@@ -67,8 +67,8 @@ describe('YioMap', () => {
     el.addEventListener('click', onclick);
 
     await page.elementLocator(el).click({ position: { x: 100, y: 100 } });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(onclick).toHaveBeenCalled();
+    // single clicks are reported after the double click delay
+    await vi.waitFor(() => expect(onclick).toHaveBeenCalled());
   });
 
   it('draw dispatches a click event when editFeatures is updated with a user click', async () => {
