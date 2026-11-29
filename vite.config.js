@@ -14,6 +14,8 @@ export default ({ mode }) => {
     plugins: [peerDepsExternal()],
     build: {
       minify: false,
+      // public/ only holds dev and test assets, keep them out of the package
+      copyPublicDir: false,
       lib: {
         entry: resolve(__dirname, 'src/index.js'),
         name: 'yio-map',
