@@ -36,18 +36,24 @@ export default class UserEditInteraction extends Interaction {
    * clears features that were modified
    */
   clearModifiedFeatures() {
+    this.#modifiedFeatureIDs.clear();
+    if (!this.#editLayer) {
+      return;
+    }
     const source = this.#editLayer.getSource();
     const featuresToRemove = source
       .getFeatures()
       .filter(feature => feature.get('id') !== undefined);
     source.removeFeatures(featuresToRemove);
-    this.#modifiedFeatureIDs.clear();
   }
 
   /**
    * Clears features that were created
    */
   clearCreatedFeatures() {
+    if (!this.#editLayer) {
+      return;
+    }
     const source = this.#editLayer.getSource();
     const featuresToRemove = source
       .getFeatures()
@@ -144,8 +150,54 @@ export default class UserEditInteraction extends Interaction {
     }
   }
 
-  async setActive(active) {
-    if (active === this.getActive()) {
+  /**
+   * Pending activation change; changes are applied one after another, because activating waits for the
+   * content map.
+   * @type {Promise<void>}
+   */
+  #activation = Promise.resolve();
+
+  /**
+   * @param {boolean} active
+   * @returns {Promise<void>}
+   */
+  setActive(active) {
+    // also called by the Interaction constructor, before the private fields exist
+    if (!this.getMap()) {
+      return Promise.resolve();
+    }
+    this.#activation = this.#activation
+      .then(() => this.#applyActive(active))
+      .catch(error => console.error('Error toggling edit mode:', error));
+    return this.#activation;
+  }
+
+  /**
+   * Re-activates editing for a new content map, or activates it if it waited for the first one.
+   * @returns {Promise<void>}
+   */
+  async contentChanged() {
+    const layerGroup = await this.#yioMap._getContentLayerPromise();
+    if (
+      this.#editLayer &&
+      layerGroup?.getLayers().getArray().includes(this.#editLayer)
+    ) {
+      return;
+    }
+    if (this.getActive()) {
+      await this.setActive(false);
+    }
+    this.#editLayer = null;
+    this.#editableContentLayer = null;
+    this.#modifiedFeatureIDs.clear();
+    await this.setActive(this.createEnabled || this.modifyEnabled);
+  }
+
+  /**
+   * @param {boolean} active
+   */
+  async #applyActive(active) {
+    if (active === !!this.getActive()) {
       return;
     }
     const map = this.getMap();
@@ -154,6 +206,10 @@ export default class UserEditInteraction extends Interaction {
     }
     if (active) {
       const layerGroup = await this.#yioMap._getContentLayerPromise();
+      if (!layerGroup) {
+        // no content map (yet); YioMap calls contentChanged() once one is applied
+        return;
+      }
       const layers = getLayers(layerGroup, 'edits');
       if (!layers.length) {
         console.warn(
@@ -167,17 +223,28 @@ export default class UserEditInteraction extends Interaction {
             features: [],
           },
         };
+        const editStyleLayers = [];
         for (const layer of mapboxStyle.layers) {
+          // one edit layer per point layer of a vector source, so created features get its source-layer
           if (
-            mapboxStyle.sources[layer.source]?.type !== 'vector' &&
-            (layer.type !== 'circle' || layer.type !== 'symbol')
+            mapboxStyle.sources[layer.source]?.type !== 'vector' ||
+            (layer.type !== 'circle' && layer.type !== 'symbol')
           ) {
             continue;
           }
-          await addMapboxLayer(layerGroup, {
+          editStyleLayers.push({
             id: 'edits-' + layer.id,
-            source: 'edits',
             'source-layer': layer['source-layer'],
+          });
+        }
+        if (!editStyleLayers.length) {
+          // no vector point layers: one edit layer for all edited features
+          editStyleLayers.push({ id: 'edits' });
+        }
+        for (const layer of editStyleLayers) {
+          await addMapboxLayer(layerGroup, {
+            ...layer,
+            source: 'edits',
             type: 'circle',
             paint: {
               'circle-radius': 5,
@@ -197,7 +264,8 @@ export default class UserEditInteraction extends Interaction {
         .filter(l => l instanceof VectorTileLayer)
         .pop();
 
-      if (!this.#originalStyle) {
+      // without a vector tile layer there are no existing features to modify, only new ones
+      if (this.#editableContentLayer && !this.#originalStyle) {
         this.#originalStyle = this.#editableContentLayer.getStyle();
         this.#editableContentLayer.setStyle((feature, resolution) => {
           if (this.#modifiedFeatureIDs.has(feature.get('id'))) {
@@ -225,10 +293,9 @@ export default class UserEditInteraction extends Interaction {
       this.#addInteractions();
     } else {
       if (this.#originalStyle) {
-        this.#editableContentLayer.setStyle(this.#originalStyle);
+        this.#editableContentLayer?.setStyle(this.#originalStyle);
         this.#originalStyle = null;
       }
-      this.#editSourceLayer = null;
       if (this.#pointerMoveListener) {
         map.un('pointermove', this.#pointerMoveListener);
         this.#pointerMoveListener = null;
@@ -246,7 +313,7 @@ export default class UserEditInteraction extends Interaction {
     this.#editSourceLayer = value || undefined;
     if (!value) {
       this.clearCreatedFeatures();
-      this.#editableContentLayer.getSource().refresh();
+      this.#editableContentLayer?.getSource().refresh();
     }
     await this.setActive(!!value || !!this.#editIds);
     if (this.drawInteraction) {
@@ -269,7 +336,7 @@ export default class UserEditInteraction extends Interaction {
     }
     if (!ids) {
       this.clearModifiedFeatures();
-      this.#editableContentLayer.getSource().refresh();
+      this.#editableContentLayer?.getSource().refresh();
     }
     this.#editIds = ids;
     await this.setActive(!!ids || !!this.#editSourceLayer);

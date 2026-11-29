@@ -317,6 +317,8 @@ export class YioMap extends LitElement {
       await this.#updateSourceLayerVisibility();
       await this.#updateGeojsonSources();
     }
+    // editing may have waited for the content map, or still uses the layers of the previous one
+    await this.#userEditInteraction.contentChanged();
   }
 
   async #updateGeojsonSources() {
