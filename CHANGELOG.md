@@ -7,7 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- GitHub releases include the UMD build (`yio-map.umd.cjs`) in addition to the IIFE build.
+
 ### Changed
 
 - **Breaking:** Raise the minimum peer dependency versions to `ol` `^10.11.0` and `ol-mapbox-style` `^13.9.0`. Projects that install `yio-map` via npm must upgrade both packages.
 - **Breaking:** A `contentMap` style containing a layer without a `type` property no longer loads; the error is logged to the console and no content layers are shown. Add a valid `type` (e.g. `circle`, `line`, `fill`) to every style layer. This also applies to the CDN (IIFE) bundle, which now ships `ol-mapbox-style` 13.9.
+- Placing a pin (`enablePinning`) and selecting features (`enableSelect`) respond to single clicks only: a double click to zoom no longer places a pin, selects features or dispatches `click`. Single clicks are reported after the double-click delay of about 250 ms, so `pin` and `click` events arrive slightly later.
+
+### Removed
+
+- The npm package no longer contains test vector tiles (`dist/tiles/`).
+
+### Fixed
+
+- Updating `geojsonSources` updates all style layers of a GeoJSON source; layers separated by layers of other sources kept their old data.
+- A `<yio-map>` element removed from the page releases its map, so it can be garbage collected; inserting the element again restores the map.
+- With several maps on a page, every map shows the attribution, not only the last one.
+- Distance sorting in the address search uses the current map center after the map has moved.
+- Setting `contentMap` several times in quick succession applies only the latest style instead of loading styles twice.
+- Base map styles that fail to load log an error instead of causing unhandled promise rejections.
+- Edit mode no longer throws errors when `editModify` is an empty list, when `editCreate` is cleared before editing was active, or when the style has no vector tile layers. If `editCreate` or `editModify` is set before `contentMap`, editing starts once the style has loaded.
+- Edit mode adds its own point layers only for `circle` and `symbol` layers of vector sources, instead of for every vector layer.
+- Address search results whose coordinates are given only as a WKT string can be selected.
