@@ -114,4 +114,56 @@ describe('YioMap', () => {
       ),
     );
   });
+
+  it('updates a geojson source used by non-adjacent style layers', async () => {
+    /** @type {import('../src/YioMap.js').YioMap} */
+    const el = await fixture('<yio-map tabindex="0"></yio-map>');
+    const empty = { type: 'FeatureCollection', features: [] };
+    // the vector layer in between splits the `highlight` style layers into two OL layers
+    el.contentMap = JSON.stringify({
+      version: 8,
+      sources: {
+        ...styleJson.sources,
+        highlight: { type: 'geojson', data: empty },
+      },
+      layers: [
+        { id: 'highlight-fill', type: 'fill', source: 'highlight' },
+        ...styleJson.layers,
+        { id: 'highlight-line', type: 'line', source: 'highlight' },
+      ],
+    });
+    const contentLayer = await vi.waitFor(() => {
+      const promise = el._getContentLayerPromise();
+      expect(promise).toBeTruthy();
+      return promise;
+    });
+    const highlightLayers = () =>
+      contentLayer
+        .getLayers()
+        .getArray()
+        .filter(layer => layer.get('mapbox-source') === 'highlight');
+    expect(highlightLayers().length).to.equal(2);
+
+    el.geojsonSources = {
+      highlight: {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [16, 48] },
+            properties: {},
+          },
+        ],
+      },
+    };
+
+    await vi.waitFor(() => {
+      for (const layer of highlightLayers()) {
+        const source = /** @type {import('ol/layer/Vector.js').default} */ (
+          layer
+        ).getSource();
+        expect(source.getFeatures().length).to.equal(1);
+      }
+    });
+  });
 });

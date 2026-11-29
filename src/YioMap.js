@@ -10,6 +10,7 @@ import UserSelectInteraction from './controls/UserSelectInteraction.js';
 import UserEditInteraction from './controls/UserEditInteraction.js';
 import LayerGroup from 'ol/layer/Group.js';
 import apply, {
+  getLayers,
   getSource,
   updateMapboxLayer,
   updateMapboxSource,
@@ -325,6 +326,14 @@ export class YioMap extends LitElement {
           return updateMapboxSource(layer, source, {
             type: 'geojson',
             data: data,
+          }).then(newSource => {
+            // ol-mapbox-style creates one OL layer (with its own source) per run of adjacent style layers
+            // of a source, but updateMapboxSource only updates the layers sharing the first one's source
+            getLayers(layer, source).forEach(sourceLayer => {
+              if (sourceLayer.getSource() !== newSource) {
+                sourceLayer.setSource(newSource);
+              }
+            });
           });
         }),
       );
