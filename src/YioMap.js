@@ -17,7 +17,7 @@ import apply, {
 } from 'ol-mapbox-style';
 import UserPinInteraction from './controls/UserPinInteraction.js';
 import { defaults as defaultControls } from 'ol/control/defaults.js';
-import { YioAttribution } from './controls/YioAttribution.js';
+import { createYioAttribution } from './controls/YioAttribution.js';
 import AddressSearchControl from './controls/AddressSearchControl.js';
 
 export class YioMap extends LitElement {
@@ -108,6 +108,12 @@ export class YioMap extends LitElement {
    * @type {Promise}
    */
   #contentLayerPromise = null;
+
+  /**
+   * Incremented on every contentMap change, so that only the latest change is applied.
+   * @type {number}
+   */
+  #contentMapVersion = 0;
 
   /**
    * @type {string} Source layer to create features on. If not set, feature creation is disabled.
@@ -289,7 +295,12 @@ export class YioMap extends LitElement {
   }
 
   async #applyContentMap() {
+    const version = ++this.#contentMapVersion;
     await this.#contentLayerPromise;
+    if (version !== this.#contentMapVersion) {
+      // a newer contentMap was set while waiting; that call applies it
+      return;
+    }
     this.#contentLayer.getLayers().clear();
     this.#contentLayerPromise = null;
     if (this.contentMap) {
@@ -300,6 +311,9 @@ export class YioMap extends LitElement {
         console.error('Error applying content to yiomap:', error);
       });
       await this.#contentLayerPromise;
+      if (version !== this.#contentMapVersion) {
+        return;
+      }
       await this.#updateSourceLayerVisibility();
       await this.#updateGeojsonSources();
     }
@@ -383,7 +397,7 @@ export class YioMap extends LitElement {
     this.#map = new Map({
       controls: defaultControls({ attribution: false }),
     });
-    this.#map.addControl(YioAttribution);
+    this.#map.addControl(createYioAttribution());
     this.#map.addControl(new LayerControl({ map: this.#map }));
     this.#updateAddressSearchControl();
 
@@ -418,6 +432,22 @@ export class YioMap extends LitElement {
     );
     this.shadowRoot.addEventListener('click', event => event.stopPropagation());
     this.#map.setTarget(target);
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    // reattach a map that was detached by disconnectedCallback (element moved in the DOM)
+    if (this.#map && !this.#map.getTarget()) {
+      this.#map.setTarget(
+        /** @type {HTMLElement} */ (this.shadowRoot.querySelector('.map')),
+      );
+    }
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    // release the viewport, its DOM and browser listeners, so a removed element can be garbage collected
+    this.#map?.setTarget(null);
   }
 
   updated(changedProperties) {

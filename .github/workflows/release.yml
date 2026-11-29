@@ -37,7 +37,9 @@ jobs:
       - name: Release
         uses: softprops/action-gh-release@v3
         with:
-          files: dist/yio-map.iife.js
+          files: |
+            dist/yio-map.iife.js
+            dist/yio-map.umd.cjs
           generate_release_notes: true
           draft: false
           prerelease: false

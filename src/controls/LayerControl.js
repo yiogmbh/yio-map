@@ -3,6 +3,7 @@ import Control from 'ol/control/Control.js';
 import TileLayer from 'ol/layer/Tile.js';
 import { ImageTile } from 'ol/source.js';
 import LayerGroup from 'ol/layer/Group.js';
+import { unByKey } from 'ol/Observable.js';
 import positronThumbnail from '../assets/positron.jpg';
 import orthoThumbnail from '../assets/ortho.jpg';
 import katasterThumbnail from '../assets/kataster.jpg';
@@ -87,9 +88,9 @@ export default class LayerControl extends Control {
         item.layer = new LayerGroup({
           visible: i === 0, // only the first layer is visible
         });
-        if (item.styleUrl) {
-          apply(item.layer, item.styleUrl);
-        }
+        apply(item.layer, item.styleUrl).catch(error => {
+          console.error(`Error loading base map '${item.name}':`, error);
+        });
       }
 
       const thumbnailBox = document.createElement('div');
@@ -148,30 +149,31 @@ export default class LayerControl extends Control {
    * @param {boolean} visible set visibility of the layer selection
    */
   set displayLayerSelection(visible) {
+    this.#removeCloseListeners();
     if (visible) {
       this.layerControlElement.classList.remove('hidden');
-      const handleGlobalClick = () => {
-        // close the layer selection on click anywhere
+      const map = this.getMap();
+      const target = map.getTargetElement();
+      // close the layer selection on the next click anywhere on the map, or when the map moves
+      const close = () => {
         this.displayLayerSelection = false;
-        this.getMap()
-          .getTargetElement()
-          .removeEventListener('click', handleGlobalClick); // Remove listener after first trigger
       };
-      setTimeout(() => {
-        this.getMap()
-          .getTargetElement()
-          .addEventListener('click', handleGlobalClick); // escape the ongoing click event
-      });
-      this.getMap().once('moveend', () => {
-        if (this.displayLayerSelection) {
-          this.displayLayerSelection = false;
-          document.body.removeEventListener('click', handleGlobalClick); // Remove listener after first trigger
-        }
-      });
+      // add the click listener after the ongoing click event
+      const timeout = setTimeout(() => target.addEventListener('click', close));
+      const moveendKey = map.once('moveend', close);
+      this.#removeCloseListeners = () => {
+        clearTimeout(timeout);
+        target.removeEventListener('click', close);
+        unByKey(moveendKey);
+        this.#removeCloseListeners = () => {};
+      };
     } else {
       this.fadeOutAndHide();
     }
   }
+
+  /** Removes the listeners that close an open layer selection. */
+  #removeCloseListeners = () => {};
 
   /**
    * @returns {boolean} true if the layer selection is displayed
