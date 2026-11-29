@@ -20,6 +20,7 @@
     "rootDir": "./",
     "declaration": true,
     "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.tsbuildinfo",
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "types": ["node", "vite/client"]

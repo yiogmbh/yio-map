@@ -1,5 +1,6 @@
 import { fn } from 'storybook/test';
-import { YioMap } from '../src/YioMap.js';
+// registers <yio-map>
+import '../src/YioMap.js';
 
 // More on how to set up stories at: https://storybook.js.org/docs/writing-stories
 /** @type {import('@storybook/web-components-vite').Meta} */

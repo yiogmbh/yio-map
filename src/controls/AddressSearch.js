@@ -1,5 +1,4 @@
 import { css, html, LitElement, unsafeCSS } from 'lit';
-import { fromLonLat, toLonLat } from 'ol/proj.js';
 import style from './AddressSearch.css?inline';
 import { getTranslations } from '../i18n.js';
 
@@ -120,7 +119,6 @@ export class AddressSearch extends LitElement {
   #parseResults(data) {
     const docs = data?.response?.docs || [];
     return docs.map(doc => {
-      const isSpecial = doc.type !== 'adr';
       const coords = this.#parseCoordinates(doc);
       return {
         type: doc['type'] === 'GeonamAT' ? 'special' : 'address',
