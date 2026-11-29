@@ -1,7 +1,10 @@
 import Control from 'ol/control/Control.js';
 import { toLonLat } from 'ol/proj.js';
 import { unByKey } from 'ol/Observable.js';
-import { AddressSearch } from './AddressSearch.js';
+// registers <yio-address-search>
+import './AddressSearch.js';
+
+/** @typedef {import('./AddressSearch.js').AddressSearch} AddressSearch */
 
 export default class AddressSearchControl extends Control {
   /** @type {AddressSearch} */

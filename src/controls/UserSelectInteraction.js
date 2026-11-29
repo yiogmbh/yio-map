@@ -23,7 +23,7 @@ export default class UserSelectInteraction extends Interaction {
     super();
     this.#yioMap = options.yioMap;
     const source = this.#layer.getSource();
-    source.addEventListener('change', e => {
+    source.addEventListener('change', () => {
       this.#yioMap.userSelect = source
         .getFeatures()
         .map(feature => feature.getProperties());

@@ -1,15 +1,9 @@
 import Interaction from 'ol/interaction/Interaction.js';
-import VectorLayer from 'ol/layer/Vector.js';
 import RenderFeature, { toFeature } from 'ol/render/Feature.js';
 import Draw from 'ol/interaction/Draw.js';
 import Modify from 'ol/interaction/Modify.js';
 import { defaultStyles } from '../constants.js';
-import {
-  addMapboxLayer,
-  getLayer,
-  getLayers,
-  getSource,
-} from 'ol-mapbox-style';
+import { addMapboxLayer, getLayers } from 'ol-mapbox-style';
 import { noModifierKeys, primaryAction } from 'ol/events/condition.js';
 import VectorTileLayer from 'ol/layer/VectorTile.js';
 
@@ -25,7 +19,7 @@ export default class UserEditInteraction extends Interaction {
   #yioMap = null;
 
   /**
-   * @type {VectorLayer | null} layer for temporary features of the draw / modify interactions
+   * @type {import('ol/layer/Vector.js').default | null} layer for temporary features of the draw / modify interactions
    */
   #editLayer = null;
 
@@ -256,7 +250,7 @@ export default class UserEditInteraction extends Interaction {
     }
     await this.setActive(!!value || !!this.#editIds);
     if (this.drawInteraction) {
-      this.drawInteraction.setMap(!!value ? this.getMap() : null);
+      this.drawInteraction.setMap(value ? this.getMap() : null);
     }
     if (this.modifyInteraction) {
       this.modifyInteraction.setMap(
