@@ -44,8 +44,8 @@ See [CHANGELOG.md](CHANGELOG.md) for breaking changes between versions.
 | `center` | `[lon, lat]` | Initial map center in EPSG:4326 |
 | `zoom` | `number` | Initial zoom level (1 -- 22) |
 | `enableSearch` | `boolean` | Show address search input |
-| `enablePinning` | `boolean` | Allow placing markers on the map |
-| `enableSelect` | `boolean` | Enable feature selection on click/hover |
+| `enablePinning` | `boolean` | Allow placing markers on the map: every click moves the marker to the clicked point, also when it selects features |
+| `enableSelect` | `boolean` | Enable feature selection on click/hover; only content features with an `id` property are selectable |
 | `editCreate` | `string` | Source layer name to draw new features on |
 | `editModify` | `number[]` | Feature IDs enabled for editing |
 | `geojsonSources` | `object\|string` | GeoJSON data or URL to overlay, by source id of the content map. A source without a layer in the content map is ignored with a console warning (once per content map). |
