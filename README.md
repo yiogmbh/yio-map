@@ -48,7 +48,7 @@ See [CHANGELOG.md](CHANGELOG.md) for breaking changes between versions.
 | `enableSelect` | `boolean` | Enable feature selection on click/hover |
 | `editCreate` | `string` | Source layer name to draw new features on |
 | `editModify` | `number[]` | Feature IDs enabled for editing |
-| `geojsonSources` | `object\|string` | GeoJSON data or URL to overlay |
+| `geojsonSources` | `object\|string` | GeoJSON data or URL to overlay, by source id of the content map. A source without a layer in the content map is ignored with a console warning (once per content map). |
 | `sourceLayerVisibility` | `object` | Toggle visibility of source layers |
 | `lang` | `string` | Override UI language (defaults to `<html lang>`, then browser language, then `en`). Supported: `en`, `de` |
 
