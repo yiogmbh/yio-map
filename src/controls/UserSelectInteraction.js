@@ -2,6 +2,7 @@ import Interaction from 'ol/interaction/Interaction.js';
 import VectorLayer from 'ol/layer/Vector.js';
 import RenderFeature, { toFeature } from 'ol/render/Feature.js';
 import VectorSource from 'ol/source/Vector.js';
+import { getSelectableFeaturesAtPixel } from './selectableFeatures.js';
 
 /**
  * @typedef {Object} Options
@@ -46,13 +47,11 @@ export default class UserSelectInteraction extends Interaction {
    */
   #handlePointerMove(event) {
     const map = this.getMap();
-    const contentLayer = this.#yioMap._getContentLayer();
-    const features = map
-      .getFeaturesAtPixel(event.pixel, {
-        layerFilter: layer =>
-          contentLayer.getLayers().getArray().includes(layer),
-      })
-      .filter(feature => feature.get('id') !== undefined);
+    const features = getSelectableFeaturesAtPixel(
+      map,
+      this.#yioMap._getContentLayer(),
+      event.pixel,
+    );
     if (features.length) {
       map.getTargetElement().classList.add('cursor-pointer');
     } else {
@@ -65,15 +64,12 @@ export default class UserSelectInteraction extends Interaction {
    * @returns {boolean} Propageate the event further
    */
   #handleClick(event) {
-    const map = this.getMap();
-    const contentLayer = this.#yioMap._getContentLayer();
     const userSelectSource = this.#layer.getSource();
-    const features = map
-      .getFeaturesAtPixel(event.pixel, {
-        layerFilter: layer =>
-          contentLayer.getLayers().getArray().includes(layer),
-      })
-      .filter(feature => feature.get('id') !== undefined);
+    const features = getSelectableFeaturesAtPixel(
+      this.getMap(),
+      this.#yioMap._getContentLayer(),
+      event.pixel,
+    );
     userSelectSource.clear();
     userSelectSource.addFeatures(
       features.map(

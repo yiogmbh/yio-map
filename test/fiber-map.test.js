@@ -223,4 +223,64 @@ describe('YioMap', () => {
     expect(warn).toHaveBeenCalledTimes(2);
     warn.mockRestore();
   });
+
+  it('places the pin on every click, also on content features and selected ones', async () => {
+    /** @type {import('../src/YioMap.js').YioMap} */
+    const el = await fixture(
+      '<yio-map enableSelect enablePinning tabindex="0"></yio-map>',
+    );
+    /** @param {Object<string, *>} properties */
+    const world = properties => ({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [-170, -80],
+                [170, -80],
+                [170, 80],
+                [-170, 80],
+                [-170, -80],
+              ],
+            ],
+          },
+          properties,
+        },
+      ],
+    });
+    el.contentMap = JSON.stringify({
+      version: 8,
+      sources: { area: { type: 'geojson', data: world({ kind: 'object' }) } },
+      layers: [{ id: 'area-fill', type: 'fill', source: 'area' }],
+    });
+    await vi.waitFor(() => {
+      expect(el._getContentLayerPromise()).toBeTruthy();
+    });
+    await el._getContentLayerPromise();
+    const onpin = vi.fn();
+    el.addEventListener('pin', onpin);
+
+    // a feature without `id` (e.g. an object or a highlight fill) is not selected: the pin is placed
+    await page.elementLocator(el).click({ position: { x: 100, y: 100 } });
+    await vi.waitFor(() => expect(onpin).toHaveBeenCalledTimes(1));
+    expect(el.userSelect).to.eql([]);
+
+    // a selectable feature (with `id`) is selected, and the pin moves too
+    el.geojsonSources = { area: world({ id: 1 }) };
+    const contentLayer = await el._getContentLayerPromise();
+    await vi.waitFor(() => {
+      const source = /** @type {import('ol/layer/Vector.js').default} */ (
+        contentLayer.getLayers().item(0)
+      ).getSource();
+      expect(source.getFeatures()[0]?.get('id')).to.equal(1);
+    });
+    // after the double click delay, so the two clicks don't make a double click
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await page.elementLocator(el).click({ position: { x: 120, y: 120 } });
+    await vi.waitFor(() => expect(el.userSelect?.length).to.equal(1));
+    expect(onpin).toHaveBeenCalledTimes(2);
+  });
 });

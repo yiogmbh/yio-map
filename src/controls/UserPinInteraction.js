@@ -62,16 +62,9 @@ export default class UserPinInteraction extends Interaction {
    * @param {import('ol').MapBrowserEvent} event
    */
   #handleClick(event) {
-    const map = this.getMap();
-    const contentLayer = this.#yioMap._getContentLayer();
-    const features = map.getFeaturesAtPixel(event.pixel, {
-      layerFilter: layer => contentLayer.getLayers().getArray().includes(layer),
-    });
-
-    // If no content feature was selected -> set the pin
-    if (features.length === 0) {
-      this.#placePin(event.coordinate);
-    }
+    // Every click moves the pin, also onto selected features: the pin marks the clicked point, which the
+    // `click` event and the selection refer to
+    this.#placePin(event.coordinate);
   }
 
   setActive(active) {
