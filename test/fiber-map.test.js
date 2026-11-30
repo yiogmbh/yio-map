@@ -166,4 +166,61 @@ describe('YioMap', () => {
       }
     });
   });
+
+  it('updates the other geojson sources when one is not in the content map', async () => {
+    /** @type {import('../src/YioMap.js').YioMap} */
+    const el = await fixture('<yio-map tabindex="0"></yio-map>');
+    const empty = { type: 'FeatureCollection', features: [] };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    el.contentMap = JSON.stringify({
+      version: 8,
+      sources: {
+        ...styleJson.sources,
+        // declared, but not used by any style layer
+        unstyled: { type: 'geojson', data: empty },
+        highlight: { type: 'geojson', data: empty },
+      },
+      layers: [
+        ...styleJson.layers,
+        { id: 'highlight-line', type: 'line', source: 'highlight' },
+      ],
+    });
+    const contentLayer = await vi.waitFor(() => {
+      const promise = el._getContentLayerPromise();
+      expect(promise).toBeTruthy();
+      return promise;
+    });
+    const highlightSource = () =>
+      /** @type {import('ol/layer/Vector.js').default} */ (
+        contentLayer
+          .getLayers()
+          .getArray()
+          .find(layer => layer.get('mapbox-source') === 'highlight')
+      ).getSource();
+    const point = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [16, 48] },
+          properties: {},
+        },
+      ],
+    };
+
+    // the sources missing in the content map come first
+    el.geojsonSources = { missing: point, unstyled: point, highlight: point };
+    await vi.waitFor(() => {
+      expect(highlightSource().getFeatures().length).to.equal(1);
+    });
+    expect(warn).toHaveBeenCalledTimes(2);
+
+    // warned once per content map and source
+    el.geojsonSources = { missing: empty, unstyled: empty, highlight: empty };
+    await vi.waitFor(() => {
+      expect(highlightSource().getFeatures().length).to.equal(0);
+    });
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
 });

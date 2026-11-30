@@ -140,6 +140,11 @@ export class YioMap extends LitElement {
    */
   #geojsonSources = null;
 
+  /**
+   * @type {Set<string>} keys of `geojsonSources` without a layer in the content map, warned about once per content map
+   */
+  #missingGeojsonSources = new Set();
+
   #sourceLayerVisibility = null;
 
   /**
@@ -303,6 +308,7 @@ export class YioMap extends LitElement {
     }
     this.#contentLayer.getLayers().clear();
     this.#contentLayerPromise = null;
+    this.#missingGeojsonSources.clear();
     if (this.contentMap) {
       this.#contentLayerPromise = apply(
         this.#contentLayer,
@@ -331,31 +337,36 @@ export class YioMap extends LitElement {
     }
     const sources = Object.keys(this.#geojsonSources);
 
-    try {
-      await Promise.all(
-        sources.map(source => {
-          const data = this.#geojsonSources[source];
-          // Test if source exists
-          if (!getSource(layer, source)) {
-            throw new Error("Geojson source '" + source + "' does not exist.");
+    // each source on its own: a source that is missing or fails to load doesn't stop the others
+    await Promise.all(
+      sources.map(async source => {
+        // a source without a style layer (not in the style, or not used by any layer) has no OL source
+        if (!getSource(layer, source)) {
+          if (!this.#missingGeojsonSources.has(source)) {
+            this.#missingGeojsonSources.add(source);
+            console.warn(
+              `Geojson source '${source}' is not used by any layer of the content map, ignored.`,
+            );
           }
-          return updateMapboxSource(layer, source, {
+          return;
+        }
+        try {
+          const newSource = await updateMapboxSource(layer, source, {
             type: 'geojson',
-            data: data,
-          }).then(newSource => {
-            // ol-mapbox-style creates one OL layer (with its own source) per run of adjacent style layers
-            // of a source, but updateMapboxSource only updates the layers sharing the first one's source
-            getLayers(layer, source).forEach(sourceLayer => {
-              if (sourceLayer.getSource() !== newSource) {
-                sourceLayer.setSource(newSource);
-              }
-            });
+            data: this.#geojsonSources[source],
           });
-        }),
-      );
-    } catch (error) {
-      console.error('Error updating GeoJSON sources:', error);
-    }
+          // ol-mapbox-style creates one OL layer (with its own source) per run of adjacent style layers
+          // of a source, but updateMapboxSource only updates the layers sharing the first one's source
+          getLayers(layer, source).forEach(sourceLayer => {
+            if (sourceLayer.getSource() !== newSource) {
+              sourceLayer.setSource(newSource);
+            }
+          });
+        } catch (error) {
+          console.error(`Error updating GeoJSON source '${source}':`, error);
+        }
+      }),
+    );
   }
 
   async #updateSourceLayerVisibility() {
