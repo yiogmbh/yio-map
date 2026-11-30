@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.15.2] - 2026-11-30
+
+### Fixed
+
+- With `enablePinning`, every click moves the pin to the clicked point, also on content features. Previously a click on any content feature left the pin in place, even when that feature wasn't selectable (no `id`) or was already selected, so the pin and the `click` event could refer to different points. Selection is unchanged.
+
 ## [0.15.1] - 2026-11-30
 
 ### Fixed
