@@ -44,7 +44,7 @@ See [CHANGELOG.md](CHANGELOG.md) for breaking changes between versions.
 | `center` | `[lon, lat]` | Initial map center in EPSG:4326 |
 | `zoom` | `number` | Initial zoom level (1 -- 22) |
 | `enableSearch` | `boolean` | Show address search input |
-| `enablePinning` | `boolean` | Allow placing markers on the map: every click moves the marker to the clicked point, also when it selects features |
+| `enablePinning` | `boolean` | Allow placing markers on the map: every click moves the marker to the clicked point, also when it selects features. With `enableSelect`, a click on a selectable feature shows the marker in blue instead of red |
 | `enableSelect` | `boolean` | Enable feature selection on click/hover; only content features with an `id` property are selectable |
 | `editCreate` | `string` | Source layer name to draw new features on |
 | `editModify` | `number[]` | Feature IDs enabled for editing |
@@ -58,7 +58,7 @@ See [CHANGELOG.md](CHANGELOG.md) for breaking changes between versions.
 |---|---|---|
 | `change` | `{ changedProperties }` | Map state changed (center, zoom, features) |
 | `click` | PointerEvent | Click on the map (with `enableSelect`) |
-| `pin` | `{ coordinate: [lon, lat] }` | Marker placed (with `enablePinning`) |
+| `pin` | `{ coordinate: [lon, lat], selectable: boolean }` | Marker placed (with `enablePinning`); `selectable` is `true` when the click hit a selectable feature (with `enableSelect`), always `false` for `setPin()` |
 
 ## Development
 

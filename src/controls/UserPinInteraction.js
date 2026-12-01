@@ -4,7 +4,8 @@ import VectorSource from 'ol/source/Vector.js';
 import { Feature } from 'ol';
 import { Point } from 'ol/geom.js';
 import { toLonLat } from 'ol/proj.js';
-import { pinStyle } from '../constants.js';
+import { pinSelectableStyle, pinStyle } from '../constants.js';
+import { getSelectableFeaturesAtPixel } from './selectableFeatures.js';
 
 /**
  * @typedef {Object} Options
@@ -41,19 +42,20 @@ export default class UserPinInteraction extends Interaction {
 
   /**
    * @param {Array<number>} coordinate - coordinate in EPSG:3857
+   * @param {boolean} [selectable] - whether the pin marks a selectable feature
    */
-  #placePin(coordinate) {
+  #placePin(coordinate, selectable = false) {
     const source = this.#layer.getSource();
     source.clear();
     const feature = new Feature(new Point(coordinate));
-    feature.setStyle(pinStyle);
+    feature.setStyle(selectable ? pinSelectableStyle : pinStyle);
     source.addFeature(feature);
 
     this.#yioMap.dispatchEvent(
       new CustomEvent('pin', {
         composed: true,
         bubbles: true,
-        detail: { coordinate: toLonLat(coordinate) },
+        detail: { coordinate: toLonLat(coordinate), selectable },
       }),
     );
   }
@@ -63,8 +65,27 @@ export default class UserPinInteraction extends Interaction {
    */
   #handleClick(event) {
     // Every click moves the pin, also onto selected features: the pin marks the clicked point, which the
-    // `click` event and the selection refer to
-    this.#placePin(event.coordinate);
+    // `click` event and the selection refer to.
+    // The pin interaction handles the click before the select interaction, so it doesn't wait for `userSelect`
+    // but runs the same synchronous hit test. Following `userSelect` instead would also color a pin placed by
+    // `setPin()` (e.g. an address search) while an earlier selection is still there.
+    const selectable =
+      !!this.#yioMap.enableSelect &&
+      getSelectableFeaturesAtPixel(
+        this.getMap(),
+        this.#yioMap._getContentLayer(),
+        event.pixel,
+      ).length > 0;
+    this.#placePin(event.coordinate, selectable);
+  }
+
+  /**
+   * Show the pin as a plain point, e.g. when the selection is switched off. The pin stays where it is.
+   */
+  resetSelectable() {
+    for (const feature of this.#layer.getSource().getFeatures()) {
+      feature.setStyle(pinStyle);
+    }
   }
 
   setActive(active) {
@@ -75,7 +96,7 @@ export default class UserPinInteraction extends Interaction {
   }
 
   /**
-   * Set the pin to a specific location.
+   * Set the pin to a specific location, as a plain point.
    * @param {Array<number>} coordinate - coordinate in EPSG:3857
    */
   setPin(coordinate) {

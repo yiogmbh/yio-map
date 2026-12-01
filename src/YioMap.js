@@ -236,6 +236,10 @@ export class YioMap extends LitElement {
   set enableSelect(value) {
     this.#enableUserSelect = value;
     this.#userSelectInteraction.setActive(!!this.#enableUserSelect);
+    // without selection, nothing the pin marks is selected
+    if (!this.#enableUserSelect) {
+      this.#userPinInteraction.resetSelectable();
+    }
   }
 
   get enablePinning() {

@@ -283,4 +283,63 @@ describe('YioMap', () => {
     await vi.waitFor(() => expect(el.userSelect?.length).to.equal(1));
     expect(onpin).toHaveBeenCalledTimes(2);
   });
+
+  it('reports in the pin event whether the click hit a selectable feature', async () => {
+    /** @type {import('../src/YioMap.js').YioMap} */
+    const el = await fixture(
+      '<yio-map enableSelect enablePinning tabindex="0"></yio-map>',
+    );
+    /** @param {Object<string, *>} properties */
+    const world = properties => ({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [-170, -80],
+                [170, -80],
+                [170, 80],
+                [-170, 80],
+                [-170, -80],
+              ],
+            ],
+          },
+          properties,
+        },
+      ],
+    });
+    el.contentMap = JSON.stringify({
+      version: 8,
+      sources: { area: { type: 'geojson', data: world({ id: 1 }) } },
+      layers: [{ id: 'area-fill', type: 'fill', source: 'area' }],
+    });
+    await vi.waitFor(() => {
+      expect(el._getContentLayerPromise()).toBeTruthy();
+    });
+    await el._getContentLayerPromise();
+    // wait until the feature is rendered, so the click hits it
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const onpin = vi.fn();
+    el.addEventListener('pin', onpin);
+
+    await page.elementLocator(el).click({ position: { x: 100, y: 100 } });
+    await vi.waitFor(() => expect(onpin).toHaveBeenCalledTimes(1));
+    expect(onpin.mock.calls[0][0].detail.selectable).toBe(true);
+    expect(el.userSelect?.length).to.equal(1);
+
+    // without selection, the same click is a plain point
+    el.enableSelect = false;
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await page.elementLocator(el).click({ position: { x: 120, y: 120 } });
+    await vi.waitFor(() => expect(onpin).toHaveBeenCalledTimes(2));
+    expect(onpin.mock.calls[1][0].detail.selectable).toBe(false);
+
+    // setPin always places a plain point
+    el.setPin([10, 10]);
+    expect(onpin).toHaveBeenCalledTimes(3);
+    expect(onpin.mock.calls[2][0].detail.selectable).toBe(false);
+  });
 });
