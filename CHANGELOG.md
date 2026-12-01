@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- With `enablePinning` and `enableSelect`, a click on a selectable feature (with an `id`) shows the pin in blue instead of red, so the marker tells whether the click hit something selectable. A pin placed with `setPin()` (e.g. by the address search) is always red, and switching `enableSelect` off turns a blue pin red.
+- The `pin` event detail has a new `selectable` field: `true` when the click hit a selectable feature, `false` otherwise.
+
+### Changed
+
+- The pin has a thin white outline, so it stays visible on dark maps (e.g. the orthophoto) and on symbols of a similar color.
+
 ## [0.15.2] - 2026-11-30
 
 ### Fixed
