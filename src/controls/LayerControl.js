@@ -20,6 +20,9 @@ import katasterThumbnail from '../assets/kataster.jpg';
 export default class LayerControl extends Control {
   /**
    * @param {Object} [opt_options] Control options.
+   * @param {import('ol/Map.js').default} [opt_options.map] The map (unused, the map sets itself).
+   * @param {HTMLElement|string} [opt_options.target] Element to render the control into.
+   * @param {string} [opt_options.webfonts] URL template for the web fonts of the base map styles.
    */
   constructor(opt_options) {
     const options = opt_options || {};
@@ -42,6 +45,13 @@ export default class LayerControl extends Control {
     });
 
     this.baseLayers.forEach(item => {
+      if (item.styleUrl) {
+        apply(/** @type {LayerGroup} */ (item.layer), item.styleUrl, {
+          webfonts: options.webfonts,
+        }).catch(error => {
+          console.error(`Error loading base map '${item.name}':`, error);
+        });
+      }
       container.appendChild(item.thumbnailBox);
     });
 
@@ -89,11 +99,9 @@ export default class LayerControl extends Control {
      */
     (item, i) => {
       if (item.styleUrl) {
+        // the style is applied in the constructor, which knows the options
         item.layer = new LayerGroup({
           visible: i === 0, // only the first layer is visible
-        });
-        apply(item.layer, item.styleUrl).catch(error => {
-          console.error(`Error loading base map '${item.name}':`, error);
         });
       }
 

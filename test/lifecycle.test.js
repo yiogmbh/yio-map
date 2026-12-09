@@ -146,10 +146,13 @@ describe('AddressSearch distance sorting', () => {
     input.value = 'Stephansplatz';
     input.dispatchEvent(new Event('input'));
 
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const url = new URL(String(fetchMock.mock.calls[0][0]));
-    expect(url.pathname).toMatch(/\/geo\/$/);
-    expect(url.searchParams.get('pt')).toBe('48.21,16.37');
+    // other requests (e.g. base map styles of earlier tests) may hit the stub too
+    const searchUrls = () =>
+      fetchMock.mock.calls
+        .map(call => new URL(String(call[0]), location.href))
+        .filter(url => /\/geo\/$/.test(url.pathname));
+    await vi.waitFor(() => expect(searchUrls()).toHaveLength(1));
+    expect(searchUrls()[0].searchParams.get('pt')).toBe('48.21,16.37');
   });
 
   it('keeps mapCenter in lon/lat after the map moves', async () => {
