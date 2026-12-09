@@ -46,9 +46,13 @@ export default class LayerControl extends Control {
     });
 
     this.layerControlElement = container;
+    // like the OpenLayers controls: the click must not follow a link around the map
     activatorButton.addEventListener(
       'click',
-      this.toggleLayerSelection.bind(this),
+      e => {
+        e.preventDefault();
+        this.toggleLayerSelection();
+      },
       false,
     );
   }
@@ -105,6 +109,7 @@ export default class LayerControl extends Control {
 
       thumbnailBox.appendChild(img);
       thumbnailBox.addEventListener('click', e => {
+        e.preventDefault();
         this.baseLayers.forEach(layer => {
           if (e.target === layer.thumbnailBox) {
             layer.thumbnailBox.classList.add('selected');
