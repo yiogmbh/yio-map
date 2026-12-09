@@ -5,7 +5,7 @@ import layerControlStyle from './controls/LayerControl.css?inline';
 import Map from 'ol/Map.js';
 import GeoJSON from 'ol/format/GeoJSON.js';
 import { fromLonLat, toLonLat } from 'ol/proj.js';
-import LayerControl from './controls/LayerControl.js';
+import LayerControl, { BASEMAPS } from './controls/LayerControl.js';
 import UserSelectInteraction from './controls/UserSelectInteraction.js';
 import UserEditInteraction from './controls/UserEditInteraction.js';
 import LayerGroup from 'ol/layer/Group.js';
@@ -74,6 +74,7 @@ export class YioMap extends LitElement {
     userSelect: { attribute: false },
     sourceLayerVisibility: { type: Object },
     webfonts: { type: String },
+    basemap: { type: String, reflect: true },
   };
 
   /** @type {boolean} */
@@ -167,6 +168,16 @@ export class YioMap extends LitElement {
    * @type {AddressSearchControl}
    */
   #addressSearchControl = null;
+
+  /**
+   * @type {string} name of the visible base map
+   */
+  #basemap = BASEMAPS[0];
+
+  /**
+   * @type {LayerControl}
+   */
+  #layerControl = null;
 
   constructor() {
     super();
@@ -313,6 +324,22 @@ export class YioMap extends LitElement {
     return decodeURI(new URL(this.#webfonts, document.baseURI).href);
   }
 
+  get basemap() {
+    return this.#basemap;
+  }
+
+  set basemap(value) {
+    const name = value || BASEMAPS[0];
+    if (!BASEMAPS.includes(name)) {
+      console.warn(
+        `Unknown basemap '${value}', expected one of ${BASEMAPS.join(', ')}; ignored.`,
+      );
+      return;
+    }
+    this.#basemap = name;
+    this.#layerControl?.setBasemap(name);
+  }
+
   get editFeatures() {
     const features = this.#userEditInteraction
       .getEditLayer()
@@ -440,9 +467,16 @@ export class YioMap extends LitElement {
       controls: defaultControls({ attribution: false }),
     });
     this.#map.addControl(createYioAttribution());
-    this.#map.addControl(
-      new LayerControl({ map: this.#map, webfonts: this._getWebfontsUrl() }),
-    );
+    this.#layerControl = new LayerControl({
+      map: this.#map,
+      webfonts: this._getWebfontsUrl(),
+      basemap: this.#basemap,
+      onBasemapChange: name => {
+        this.notifyNextChange = true;
+        this.basemap = name;
+      },
+    });
+    this.#map.addControl(this.#layerControl);
     this.#updateAddressSearchControl();
 
     this.#map.addLayer(this.#contentLayer);
