@@ -17,12 +17,18 @@ import katasterThumbnail from '../assets/kataster.jpg';
  * @property {HTMLDivElement} thumbnailBox
  */
 
+/** The names of the base maps, the first is the default. */
+export const BASEMAPS = ['positron', 'orthofoto', 'kataster'];
+
 export default class LayerControl extends Control {
   /**
    * @param {Object} [opt_options] Control options.
    * @param {import('ol/Map.js').default} [opt_options.map] The map (unused, the map sets itself).
    * @param {HTMLElement|string} [opt_options.target] Element to render the control into.
    * @param {string} [opt_options.webfonts] URL template for the web fonts of the base map styles.
+   * @param {string} [opt_options.basemap] Name of the base map to show first (one of `BASEMAPS`).
+   * @param {function(string): void} [opt_options.onBasemapChange] Called with the name of the base map
+   * the user selected.
    */
   constructor(opt_options) {
     const options = opt_options || {};
@@ -56,6 +62,8 @@ export default class LayerControl extends Control {
     });
 
     this.layerControlElement = container;
+    this.#onBasemapChange = options.onBasemapChange;
+    this.setBasemap(options.basemap || BASEMAPS[0]);
     // like the OpenLayers controls: the click must not follow a link around the map
     activatorButton.addEventListener(
       'click',
@@ -94,22 +102,17 @@ export default class LayerControl extends Control {
   ].map(
     /**
      * @param {Partial<LayerItem>} item
-     * @param {number} i
      * @returns {LayerItem}
      */
-    (item, i) => {
+    item => {
       if (item.styleUrl) {
-        // the style is applied in the constructor, which knows the options
-        item.layer = new LayerGroup({
-          visible: i === 0, // only the first layer is visible
-        });
+        // the style is applied in the constructor, which knows the options;
+        // visibility is set by setBasemap()
+        item.layer = new LayerGroup({ visible: false });
       }
 
       const thumbnailBox = document.createElement('div');
       thumbnailBox.classList.add('image-box');
-      if (i === 0) {
-        thumbnailBox.classList.add('selected');
-      }
 
       const img = document.createElement('img');
       img.src = item.image;
@@ -118,16 +121,10 @@ export default class LayerControl extends Control {
       thumbnailBox.appendChild(img);
       thumbnailBox.addEventListener('click', e => {
         e.preventDefault();
-        this.baseLayers.forEach(layer => {
-          if (e.target === layer.thumbnailBox) {
-            layer.thumbnailBox.classList.add('selected');
-          } else {
-            layer.thumbnailBox.classList.remove('selected');
-          }
-        });
-        this.baseLayers.forEach(layer => {
-          layer.layer.setVisible(layer.name === item.name);
-        });
+        if (item.name !== this.#basemap) {
+          this.setBasemap(item.name);
+          this.#onBasemapChange?.(item.name);
+        }
       });
       item.thumbnailBox = thumbnailBox;
 
@@ -139,6 +136,34 @@ export default class LayerControl extends Control {
    * @type {LayerGroup} layer group containing all base layers
    */
   baseLayerGroup;
+
+  /** @type {string} name of the visible base map */
+  #basemap = null;
+
+  /** @type {function(string): void|undefined} */
+  #onBasemapChange = undefined;
+
+  /**
+   * @returns {string} name of the visible base map
+   */
+  getBasemap() {
+    return this.#basemap;
+  }
+
+  /**
+   * Shows the base map and marks its thumbnail as selected.
+   * @param {string} name one of `BASEMAPS`
+   */
+  setBasemap(name) {
+    if (!BASEMAPS.includes(name)) {
+      throw new Error(`Unknown base map '${name}'`);
+    }
+    this.#basemap = name;
+    this.baseLayers.forEach(item => {
+      item.layer.setVisible(item.name === name);
+      item.thumbnailBox.classList.toggle('selected', item.name === name);
+    });
+  }
 
   setMap(map) {
     if (this.getMap()) {

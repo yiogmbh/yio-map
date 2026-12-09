@@ -69,12 +69,13 @@ which loads `/static/fonts/noto-sans/400.css`, `400-italic.css`, `700.css` and `
 | `sourceLayerVisibility` | `object` | Toggle visibility of source layers |
 | `lang` | `string` | Override UI language (defaults to `<html lang>`, then browser language, then `en`). Supported: `en`, `de` |
 | `webfonts` | `string` | URL template for the label fonts of the content and base maps, see [Fonts](#fonts) |
+| `basemap` | `string` | Base map below the content map: `positron` (default), `orthofoto` or `kataster`. Reflects the user's choice in the layer control; an unknown value is ignored with a console warning |
 
 ## Events
 
 | Event | Detail | Description |
 |---|---|---|
-| `change` | `{ changedProperties }` | Map state changed (center, zoom, features) |
+| `change` | `{ changedProperties }` | Map state changed by the user (center, zoom, features, basemap) |
 | `click` | PointerEvent | Click on the map (with `enableSelect`) |
 | `pin` | `{ coordinate: [lon, lat], selectable: boolean }` | Marker placed (with `enablePinning`); `selectable` is `true` when the click hit a selectable feature (with `enableSelect`), always `false` for `setPin()` |
 
