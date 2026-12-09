@@ -126,9 +126,11 @@ describe('YioMap basemap', () => {
     const onchange = vi.fn();
     el.addEventListener('change', onchange);
 
-    // the image fills the thumbnail, so it is what the user clicks
-    /** @type {HTMLImageElement} */ (
-      el.shadowRoot.querySelector('.image-box img[alt="orthofoto"]')
+    // the image has pointer-events: none, so a click hits its thumbnail box
+    /** @type {HTMLElement} */ (
+      el.shadowRoot
+        .querySelector('.image-box img[alt="orthofoto"]')
+        .closest('.image-box')
     ).click();
     await el.updateComplete;
 
