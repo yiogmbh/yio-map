@@ -36,6 +36,23 @@ Every layer in the `contentMap` style must declare a valid `type` (e.g. `circle`
 
 See [CHANGELOG.md](CHANGELOG.md) for breaking changes between versions.
 
+### Fonts
+
+`ol-mapbox-style` loads a label font that the page doesn't provide (checked with `document.fonts.load()`) as a stylesheet from a URL template, by default from the fontsource CDN (`https://cdn.jsdelivr.net/npm/@fontsource/{font-family}/{fontweight}{-fontstyle}.css`). The base maps need Noto Sans Regular, Bold and Italic (positron) and Roboto Bold (kataster).
+
+To serve the fonts yourself, set `webfonts` to a template in the `@fontsource` layout, e.g.
+
+```html
+<yio-map webfonts="/static/fonts/{font-family}/{fontweight}{-fontstyle}.css"></yio-map>
+```
+
+which loads `/static/fonts/noto-sans/400.css`, `400-italic.css`, `700.css` and `/static/fonts/roboto/700.css`. The template is resolved against the page URL. Placeholders: `{font-family}` (`noto-sans`), `{Font+Family}` (`Noto+Sans`), `{fontweight}` (`400`), `{-fontstyle}` (empty or `-italic`), `{fontstyle}` (`normal`, `italic`).
+
+- It applies to the base maps and to every `contentMap`; an `ol:webfonts` entry in the `metadata` of a style takes precedence.
+- Set it in the HTML: the base maps are loaded when the map is created, a later change only affects the next `contentMap`.
+- `ol-mapbox-style` loads each font family once per page, so with several maps the first one to use a font decides where it comes from.
+- On other sites (embeds), the stylesheets and font files need CORS headers (`Access-Control-Allow-Origin`).
+
 ## Attributes
 
 | Attribute | Type | Description |
@@ -51,6 +68,7 @@ See [CHANGELOG.md](CHANGELOG.md) for breaking changes between versions.
 | `geojsonSources` | `object\|string` | GeoJSON data or URL to overlay, by source id of the content map. A source without a layer in the content map is ignored with a console warning (once per content map). |
 | `sourceLayerVisibility` | `object` | Toggle visibility of source layers |
 | `lang` | `string` | Override UI language (defaults to `<html lang>`, then browser language, then `en`). Supported: `en`, `de` |
+| `webfonts` | `string` | URL template for the label fonts of the content and base maps, see [Fonts](#fonts) |
 
 ## Events
 

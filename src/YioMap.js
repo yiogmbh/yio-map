@@ -73,6 +73,7 @@ export class YioMap extends LitElement {
     lastClickCoordinate: { type: Array, attribute: false },
     userSelect: { attribute: false },
     sourceLayerVisibility: { type: Object },
+    webfonts: { type: String },
   };
 
   /** @type {boolean} */
@@ -156,6 +157,11 @@ export class YioMap extends LitElement {
    * @type {string|null}
    */
   #lang = null;
+
+  /**
+   * @type {string|null} URL template for the web fonts of the content and base maps
+   */
+  #webfonts = null;
 
   /**
    * @type {AddressSearchControl}
@@ -287,6 +293,26 @@ export class YioMap extends LitElement {
     }
   }
 
+  get webfonts() {
+    return this.#webfonts;
+  }
+
+  set webfonts(value) {
+    this.#webfonts = value || null;
+  }
+
+  /**
+   * The `webfonts` template as absolute URL, for `apply()` of `ol-mapbox-style`.
+   * @returns {string|undefined}
+   */
+  _getWebfontsUrl() {
+    if (!this.#webfonts) {
+      return undefined;
+    }
+    // URL() encodes the placeholder braces, decodeURI() restores them (as ol-mapbox-style does)
+    return decodeURI(new URL(this.#webfonts, document.baseURI).href);
+  }
+
   get editFeatures() {
     const features = this.#userEditInteraction
       .getEditLayer()
@@ -314,10 +340,9 @@ export class YioMap extends LitElement {
     this.#contentLayerPromise = null;
     this.#missingGeojsonSources.clear();
     if (this.contentMap) {
-      this.#contentLayerPromise = apply(
-        this.#contentLayer,
-        this.contentMap,
-      ).catch(error => {
+      this.#contentLayerPromise = apply(this.#contentLayer, this.contentMap, {
+        webfonts: this._getWebfontsUrl(),
+      }).catch(error => {
         console.error('Error applying content to yiomap:', error);
       });
       await this.#contentLayerPromise;
@@ -415,7 +440,9 @@ export class YioMap extends LitElement {
       controls: defaultControls({ attribution: false }),
     });
     this.#map.addControl(createYioAttribution());
-    this.#map.addControl(new LayerControl({ map: this.#map }));
+    this.#map.addControl(
+      new LayerControl({ map: this.#map, webfonts: this._getWebfontsUrl() }),
+    );
     this.#updateAddressSearchControl();
 
     this.#map.addLayer(this.#contentLayer);
