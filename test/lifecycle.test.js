@@ -80,6 +80,31 @@ describe('YioMap lifecycle', () => {
     expect(removeSpy).toHaveBeenCalledWith('click', expect.any(Function));
   });
 
+  it('does not follow an enclosing link on clicks in the layer control', async () => {
+    const [el] = await fixture(
+      '<a href="#followed"><yio-map center="[16, 48]" zoom="10"></yio-map></a>',
+    );
+    history.replaceState(null, '', location.pathname + location.search);
+    const button = /** @type {HTMLButtonElement} */ (
+      el.shadowRoot.querySelector('.layer-control button')
+    );
+    const thumbnails = /** @type {NodeListOf<HTMLElement>} */ (
+      el.shadowRoot.querySelectorAll('.layer-selection .image-box')
+    );
+
+    button.click();
+    expect(
+      el.shadowRoot
+        .querySelector('.layer-selection')
+        .classList.contains('hidden'),
+    ).toBe(false);
+    thumbnails[1].click();
+    expect(thumbnails[1].classList.contains('selected')).toBe(true);
+
+    await wait(10);
+    expect(location.hash).toBe('');
+  });
+
   it('applies only the latest of two quick contentMap changes', async () => {
     const [el] = await fixture('<yio-map></yio-map>');
 
