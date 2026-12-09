@@ -53,6 +53,51 @@ which loads `/static/fonts/noto-sans/400.css`, `400-italic.css`, `700.css` and `
 - `ol-mapbox-style` loads each font family once per page, so with several maps the first one to use a font decides where it comes from.
 - On other sites (embeds), the stylesheets and font files need CORS headers (`Access-Control-Allow-Origin`).
 
+### Base map
+
+The map starts on `positron`; `basemap` selects another one, and follows the user's choice in the layer control:
+
+```html
+<yio-map basemap="orthofoto" center="[16.37, 48.21]" zoom="17"></yio-map>
+```
+
+When the user picks a base map, `change` fires with `basemap` in `detail.changedProperties` (it also fires for map moves, so check it):
+
+```js
+const map = document.querySelector('yio-map');
+map.addEventListener('change', event => {
+  if (event.detail.changedProperties.has('basemap')) {
+    sessionStorage.setItem('basemap', map.basemap);
+  }
+});
+// on the next page
+map.basemap = sessionStorage.getItem('basemap') ?? 'positron';
+```
+
+### Map preview inside a link
+
+A small map can serve as a link to a full map page. With `pointer-events: none` the map doesn't pan or zoom, but its controls stay clickable (OpenLayers enables them) and don't follow the link. This keeps the link's `basemap` in step with the preview:
+
+```html
+<a id="preview" href="/map?basemap=positron">
+  <div style="pointer-events: none">
+    <yio-map center="[16.37, 48.21]" zoom="15" style="height: 200px"></yio-map>
+  </div>
+</a>
+<script>
+  const link = document.getElementById('preview');
+  link.querySelector('yio-map').addEventListener('change', event => {
+    if (event.detail.changedProperties.has('basemap')) {
+      const url = new URL(link.href);
+      url.searchParams.set('basemap', event.target.basemap);
+      link.href = url.href;
+    }
+  });
+</script>
+```
+
+The map page then passes the query parameter on, e.g. `<yio-map basemap="orthofoto">` from the server, or `map.basemap = new URLSearchParams(location.search).get('basemap')` (no parameter falls back to `positron`).
+
 ## Attributes
 
 | Attribute | Type | Description |

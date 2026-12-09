@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.17.0] - 2026-12-09
+
+### Added
+
+- New `basemap` attribute to select the base map: `positron` (default), `orthofoto` or `kataster`. It reflects the base map the user picks in the layer control, so an app can preselect a base map or carry the user's choice over to another page. An unknown value is ignored with a console warning; removing the attribute shows `positron`.
+- New `webfonts` attribute: a URL template for the label fonts of the base maps and the `contentMap`, e.g. `/static/fonts/{font-family}/{fontweight}{-fontstyle}.css`, so an app can serve the fonts itself instead of loading them from the fontsource CDN. See "Fonts" in the README.
+
+### Changed
+
+- The `change` event also fires when the user picks a base map in the layer control, with `basemap` in `detail.changedProperties`. Listeners that expect only map moves (`center`, `zoom`) should check `changedProperties`.
+
+### Fixed
+
+- A click on the layer control (the layer button or a base map thumbnail) no longer follows a link around the map, e.g. a small map preview linking to a full map page. It switches the base map, as the zoom and attribution controls already behaved.
+
 ## [0.16.0] - 2026-12-01
 
 ### Added
