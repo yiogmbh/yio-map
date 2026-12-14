@@ -74,6 +74,26 @@ map.addEventListener('change', event => {
 map.basemap = sessionStorage.getItem('basemap') ?? 'positron';
 ```
 
+### Focus button
+
+`focusExtent` adds a focus button directly below zoom in and out, in the same control (laid out together with them, also on touch devices). A click fits the view to the extent, given as `[west, south, east, north]` in EPSG:4326:
+
+```html
+<yio-map focusExtent="[14.4, 47.4, 17.1, 49.0]"></yio-map>
+```
+
+Before the view is fitted, the cancelable `focusextent` event fires with the extent in `detail.extent`. A page that handles the focus itself (e.g. its own animation, or its own extent with a margin) cancels it:
+
+```js
+const map = document.querySelector('yio-map');
+map.addEventListener('focusextent', event => {
+  event.preventDefault(); // yio-map does not fit the view
+  zoomToMyData(event.detail.extent);
+});
+```
+
+Setting `focusExtent` again changes the extent; removing it removes the button. The button's tip ("Focus", German "Fokus") follows `lang`, like the tips of zoom in and out.
+
 ### Map preview inside a link
 
 A small map can serve as a link to a full map page. With `pointer-events: none` the map doesn't pan or zoom, but its controls stay clickable (OpenLayers enables them) and don't follow the link. This keeps the link's `basemap` in step with the preview:
@@ -112,9 +132,10 @@ The map page then passes the query parameter on, e.g. `<yio-map basemap="orthofo
 | `editModify` | `number[]` | Feature IDs enabled for editing |
 | `geojsonSources` | `object\|string` | GeoJSON data or URL to overlay, by source id of the content map. A source without a layer in the content map is ignored with a console warning (once per content map). |
 | `sourceLayerVisibility` | `object` | Toggle visibility of source layers |
-| `lang` | `string` | Override UI language (defaults to `<html lang>`, then browser language, then `en`). Supported: `en`, `de` |
+| `lang` | `string` | Override UI language (defaults to `<html lang>`, then browser language, then `en`) of the address search and the control tips. Supported: `en`, `de` |
 | `webfonts` | `string` | URL template for the label fonts of the content and base maps, see [Fonts](#fonts) |
 | `basemap` | `string` | Base map below the content map: `positron` (default), `orthofoto` or `kataster`. Reflects the user's choice in the layer control; an unknown value is ignored with a console warning |
+| `focusExtent` | `[west, south, east, north]` | Show a focus button below zoom in and out that fits the view to this extent (EPSG:4326), see [Focus button](#focus-button); an invalid value is ignored with a console warning |
 
 ## Events
 
@@ -122,6 +143,7 @@ The map page then passes the query parameter on, e.g. `<yio-map basemap="orthofo
 |---|---|---|
 | `change` | `{ changedProperties }` | Map state changed by the user (center, zoom, features, basemap) |
 | `click` | PointerEvent | Click on the map (with `enableSelect`) |
+| `focusextent` | `{ extent: [west, south, east, north] }` | Focus button clicked (with `focusExtent`), before the view is fitted; cancelable: `preventDefault()` keeps the view, e.g. to handle the focus yourself |
 | `pin` | `{ coordinate: [lon, lat], selectable: boolean }` | Marker placed (with `enablePinning`); `selectable` is `true` when the click hit a selectable feature (with `enableSelect`), always `false` for `setPin()` |
 
 ## Development

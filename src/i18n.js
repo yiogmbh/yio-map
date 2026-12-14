@@ -9,6 +9,11 @@ const TRANSLATIONS = {
       preferNearby: 'Prefer nearby',
       noResults: 'No results',
     },
+    controls: {
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      focus: 'Focus',
+    },
   },
   de: {
     addressSearch: {
@@ -19,6 +24,11 @@ const TRANSLATIONS = {
       results: 'Ergebnissen',
       preferNearby: 'Nächstgelegene bevorzugen',
       noResults: 'Keine Ergebnisse',
+    },
+    controls: {
+      zoomIn: 'Vergrößern',
+      zoomOut: 'Verkleinern',
+      focus: 'Fokus',
     },
   },
 };
