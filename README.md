@@ -94,6 +94,33 @@ map.addEventListener('focusextent', event => {
 
 Setting `focusExtent` again changes the extent; removing it removes the button. The button's tip ("Focus", German "Fokus") follows `lang`, like the tips of zoom in and out.
 
+### Dark mode
+
+`theme` sets the color theme: `light`, `dark`, or `auto` (default). With `auto` the map follows the page: dark while `<html>` has the class `dark` (e.g. Tailwind's class strategy) or `data-theme="dark"`, light otherwise, also when the page switches while the map is open. The operating system setting is not used, so a page without a dark mode keeps a light map.
+
+```html
+<html class="dark">
+  <yio-map contentMap="/tiles/style.json"></yio-map>
+  <!-- or independent of the page -->
+  <yio-map theme="dark"></yio-map>
+</html>
+```
+
+In the dark theme:
+
+- the controls (zoom, focus, attribution, layer control) are dark
+- `positron` is darkened by a CSS filter on the base map only (its own canvas, the content is not filtered); `orthofoto` and `kataster` stay unchanged
+- on `positron`, a `contentMap` URL is loaded with `theme=dark` (other query parameters are kept), so the server can return the colors of the dark mode; on `orthofoto` and `kataster` the content keeps its regular colors. An inline style is used as it is.
+
+The filter can be adjusted with the CSS custom property `--yio-map-dark-filter`:
+
+```css
+yio-map {
+  --yio-map-dark-filter: invert(0.9) hue-rotate(180deg) saturate(0.8)
+    brightness(0.95); /* the default */
+}
+```
+
 ### Map preview inside a link
 
 A small map can serve as a link to a full map page. With `pointer-events: none` the map doesn't pan or zoom, but its controls stay clickable (OpenLayers enables them) and don't follow the link. This keeps the link's `basemap` in step with the preview:
@@ -135,6 +162,7 @@ The map page then passes the query parameter on, e.g. `<yio-map basemap="orthofo
 | `lang` | `string` | Override UI language (defaults to `<html lang>`, then browser language, then `en`) of the address search and the control tips. Supported: `en`, `de` |
 | `webfonts` | `string` | URL template for the label fonts of the content and base maps, see [Fonts](#fonts) |
 | `basemap` | `string` | Base map below the content map: `positron` (default), `orthofoto` or `kataster`. Reflects the user's choice in the layer control; an unknown value is ignored with a console warning |
+| `theme` | `string` | Color theme: `auto` (default, follows the class `dark` or `data-theme="dark"` on `<html>`), `light` or `dark`, see [Dark mode](#dark-mode); an unknown value is ignored with a console warning |
 | `focusExtent` | `[west, south, east, north]` | Show a focus button below zoom in and out that fits the view to this extent (EPSG:4326), see [Focus button](#focus-button); an invalid value is ignored with a console warning |
 
 ## Events

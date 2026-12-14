@@ -5,7 +5,10 @@ import layerControlStyle from './controls/LayerControl.css?inline';
 import Map from 'ol/Map.js';
 import GeoJSON from 'ol/format/GeoJSON.js';
 import { fromLonLat, toLonLat } from 'ol/proj.js';
-import LayerControl, { BASEMAPS } from './controls/LayerControl.js';
+import LayerControl, {
+  BASEMAPS,
+  DARK_BASEMAPS,
+} from './controls/LayerControl.js';
 import UserSelectInteraction from './controls/UserSelectInteraction.js';
 import UserEditInteraction from './controls/UserEditInteraction.js';
 import LayerGroup from 'ol/layer/Group.js';
@@ -36,6 +39,30 @@ export class YioMap extends LitElement {
       .map {
         width: 100%;
         height: 100%;
+      }
+
+      /* dark theme: the colors of the OpenLayers controls (zoom, focus, attribution, layer control) */
+      .map.theme-dark {
+        --ol-background-color: #1f2937;
+        --ol-accent-background-color: #374151;
+        --ol-partial-background-color: rgba(31, 41, 55, 0.75);
+        --ol-foreground-color: #f3f4f6;
+        --ol-subtle-foreground-color: #d1d5db;
+        --yio-map-panel-border-color: #4b5563;
+      }
+
+      /* the dark variant of positron: the light style in its own canvas, darkened (not the content);
+         --yio-map-dark-filter adjusts the filter */
+      .yio-basemap-dark {
+        filter: var(
+          --yio-map-dark-filter,
+          invert(0.9) hue-rotate(180deg) saturate(0.8) brightness(0.95)
+        );
+      }
+
+      /* the thumbnail of positron stands for its dark variant */
+      .map.theme-dark .image-box img[alt='positron'] {
+        filter: invert(0.9) hue-rotate(180deg);
       }
 
       .cursor-pointer {
@@ -95,6 +122,7 @@ export class YioMap extends LitElement {
     webfonts: { type: String },
     basemap: { type: String, reflect: true },
     focusExtent: { type: Array },
+    theme: { type: String },
   };
 
   /** @type {boolean} */
@@ -209,8 +237,29 @@ export class YioMap extends LitElement {
    */
   #focusControl = null;
 
+  /**
+   * @type {'auto'|'light'|'dark'} the theme attribute
+   */
+  #theme = 'auto';
+
+  /**
+   * @type {'light'|'dark'} the theme in effect (`auto` resolved)
+   */
+  #resolvedTheme = 'light';
+
+  /**
+   * @type {'light'|'dark'|null} the theme of the applied content map
+   */
+  #contentTheme = null;
+
+  /**
+   * @type {MutationObserver} follows the theme of the page (`auto`)
+   */
+  #themeObserver = new MutationObserver(() => this.#updateTheme());
+
   constructor() {
     super();
+    this.#resolvedTheme = this.#detectTheme();
     this.center = [0, 0];
     this.zoom = 2;
     this.userSelect = [];
@@ -335,6 +384,102 @@ export class YioMap extends LitElement {
     this.#updateControlLabels();
   }
 
+  get theme() {
+    return this.#theme;
+  }
+
+  /**
+   * The color theme: `light`, `dark`, or `auto` (default) to follow the page: dark while `<html>` has the class
+   * `dark` or `data-theme="dark"`, light otherwise (the operating system setting is not used, so a page without
+   * a dark mode keeps a light map).
+   * @param {string|null} value
+   */
+  set theme(value) {
+    const theme = value || 'auto';
+    if (!['auto', 'light', 'dark'].includes(theme)) {
+      console.warn(
+        `Unknown theme '${value}', expected auto, light or dark; ignored.`,
+      );
+      return;
+    }
+    this.#theme = /** @type {'auto'|'light'|'dark'} */ (theme);
+    this.#updateTheme();
+  }
+
+  /**
+   * @returns {'light'|'dark'} the theme in effect
+   */
+  _getResolvedTheme() {
+    return this.#resolvedTheme;
+  }
+
+  /**
+   * @returns {'light'|'dark'}
+   */
+  #detectTheme() {
+    if (this.#theme !== 'auto') {
+      return this.#theme;
+    }
+    const root = document.documentElement;
+    return root.classList.contains('dark') ||
+      root.getAttribute('data-theme') === 'dark'
+      ? 'dark'
+      : 'light';
+  }
+
+  #updateTheme() {
+    this.#resolvedTheme = this.#detectTheme();
+    this.#layerControl?.setTheme(this.#resolvedTheme);
+    this.shadowRoot
+      ?.querySelector('.map')
+      ?.classList.toggle('theme-dark', this.#resolvedTheme === 'dark');
+    this.#updateContentTheme();
+  }
+
+  /**
+   * @returns {'light'|'dark'} the theme of the content: dark only on a base map with a dark variant (on the
+   *   orthofoto or the kataster, the regular colors stay)
+   */
+  #getContentTheme() {
+    return this.#resolvedTheme === 'dark' &&
+      DARK_BASEMAPS.includes(this.#basemap)
+      ? 'dark'
+      : 'light';
+  }
+
+  /**
+   * @param {'light'|'dark'} theme
+   * @returns {string} the content map, a URL with `theme=dark` in the dark theme
+   */
+  #getContentMapUrl(theme) {
+    if (theme !== 'dark' || !this.#isContentMapUrl()) {
+      return this.contentMap;
+    }
+    const url = new URL(this.contentMap, document.baseURI);
+    url.searchParams.set('theme', 'dark');
+    return url.href;
+  }
+
+  /**
+   * @returns {boolean} whether the content map is a URL (not an inline style)
+   */
+  #isContentMapUrl() {
+    return !!this.contentMap && !this.contentMap.trim().startsWith('{');
+  }
+
+  /**
+   * Reloads a content map URL when its theme changed (theme or base map).
+   */
+  #updateContentTheme() {
+    if (
+      this.#isContentMapUrl() &&
+      this.#contentTheme !== null &&
+      this.#contentTheme !== this.#getContentTheme()
+    ) {
+      this.#applyContentMap();
+    }
+  }
+
   get focusExtent() {
     return this.#focusExtent;
   }
@@ -397,6 +542,7 @@ export class YioMap extends LitElement {
     }
     this.#basemap = name;
     this.#layerControl?.setBasemap(name);
+    this.#updateContentTheme();
   }
 
   get editFeatures() {
@@ -426,9 +572,13 @@ export class YioMap extends LitElement {
     this.#contentLayerPromise = null;
     this.#missingGeojsonSources.clear();
     if (this.contentMap) {
-      this.#contentLayerPromise = apply(this.#contentLayer, this.contentMap, {
-        webfonts: this._getWebfontsUrl(),
-      }).catch(error => {
+      const theme = this.#getContentTheme();
+      this.#contentTheme = theme;
+      this.#contentLayerPromise = apply(
+        this.#contentLayer,
+        this.#getContentMapUrl(theme),
+        { webfonts: this._getWebfontsUrl() },
+      ).catch(error => {
         console.error('Error applying content to yiomap:', error);
       });
       await this.#contentLayerPromise;
@@ -537,6 +687,7 @@ export class YioMap extends LitElement {
       map: this.#map,
       webfonts: this._getWebfontsUrl(),
       basemap: this.#basemap,
+      theme: this.#resolvedTheme,
       onBasemapChange: name => {
         this.notifyNextChange = true;
         this.basemap = name;
@@ -577,10 +728,17 @@ export class YioMap extends LitElement {
     );
     this.shadowRoot.addEventListener('click', event => event.stopPropagation());
     this.#map.setTarget(target);
+    this.#updateTheme();
   }
 
   connectedCallback() {
     super.connectedCallback();
+    // auto: follow the theme of the page (class or data-theme on <html>), also when it switches
+    this.#themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme'],
+    });
+    this.#updateTheme();
     // reattach a map that was detached by disconnectedCallback (element moved in the DOM)
     if (this.#map && !this.#map.getTarget()) {
       this.#map.setTarget(
@@ -591,6 +749,7 @@ export class YioMap extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.#themeObserver.disconnect();
     // release the viewport, its DOM and browser listeners, so a removed element can be garbage collected
     this.#map?.setTarget(null);
   }
