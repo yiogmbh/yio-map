@@ -25,12 +25,12 @@
   bottom: 0px;
   display: flex;
   align-items: center;
-  border: 1px solid #ccc;
+  border: 1px solid var(--yio-map-panel-border-color, #ccc);
   border-radius: 4px;
   z-index: 10;
   padding: 10px;
   padding-right: 0px;
-  background-color: white;
+  background-color: var(--ol-background-color, white);
 }
 
 .layer-selection.fade-out {

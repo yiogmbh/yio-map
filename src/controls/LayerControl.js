@@ -1,6 +1,7 @@
-import apply from 'ol-mapbox-style';
+import apply, { applyBackground, applyStyle } from 'ol-mapbox-style';
 import Control from 'ol/control/Control.js';
 import TileLayer from 'ol/layer/Tile.js';
+import VectorTileLayer from 'ol/layer/VectorTile.js';
 import { ImageTile } from 'ol/source.js';
 import LayerGroup from 'ol/layer/Group.js';
 import { unByKey } from 'ol/Observable.js';
@@ -14,11 +15,16 @@ import katasterThumbnail from '../assets/kataster.jpg';
  * @property {string} image
  * @property {string=} styleUrl
  * @property {TileLayer|LayerGroup} layer
+ * @property {VectorTileLayer=} layerDark the dark variant: the style in its own canvas, darkened by the CSS filter
+ *   of the class `yio-basemap-dark` (created when first shown)
  * @property {HTMLDivElement} thumbnailBox
  */
 
 /** The names of the base maps, the first is the default. */
 export const BASEMAPS = ['positron', 'orthofoto', 'kataster'];
+
+/** The base maps with a dark variant, shown in the dark theme. */
+export const DARK_BASEMAPS = ['positron'];
 
 export default class LayerControl extends Control {
   /**
@@ -27,13 +33,14 @@ export default class LayerControl extends Control {
    * @param {HTMLElement|string} [opt_options.target] Element to render the control into.
    * @param {string} [opt_options.webfonts] URL template for the web fonts of the base map styles.
    * @param {string} [opt_options.basemap] Name of the base map to show first (one of `BASEMAPS`).
+   * @param {'light'|'dark'} [opt_options.theme] Theme: in `dark`, base maps with a dark variant show it.
    * @param {function(string): void} [opt_options.onBasemapChange] Called with the name of the base map
    * the user selected.
    */
   constructor(opt_options) {
     const options = opt_options || {};
     const activatorButton = document.createElement('button');
-    activatorButton.innerHTML = `<div class="svgContainer"><svg width="22" height="22" viewBox="0 0 22 22" fill="rgb(102, 102, 102)" xmlns="http://www.w3.org/2000/svg">
+    activatorButton.innerHTML = `<div class="svgContainer"><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
     <path d="M11 4.7 16.9 9.4 11 14.1 5.1 9.4 11 4.7ZM11 16.7 20.4 9.4 11 2.1 1.6 9.4 11 16.7M11 19.3 3.5 13.3 1.6 14.7 11 21.9 20.4 14.7 18.5 13.3 11 19.3"/>
       </svg></div>`;
 
@@ -62,6 +69,8 @@ export default class LayerControl extends Control {
     });
 
     this.layerControlElement = container;
+    this.#webfonts = options.webfonts;
+    this.#theme = options.theme === 'dark' ? 'dark' : 'light';
     this.#onBasemapChange = options.onBasemapChange;
     this.setBasemap(options.basemap || BASEMAPS[0]);
     // like the OpenLayers controls: the click must not follow a link around the map
@@ -143,6 +152,12 @@ export default class LayerControl extends Control {
   /** @type {function(string): void|undefined} */
   #onBasemapChange = undefined;
 
+  /** @type {'light'|'dark'} */
+  #theme = 'light';
+
+  /** @type {string|undefined} */
+  #webfonts = undefined;
+
   /**
    * @returns {string} name of the visible base map
    */
@@ -159,10 +174,67 @@ export default class LayerControl extends Control {
       throw new Error(`Unknown base map '${name}'`);
     }
     this.#basemap = name;
+    this.#updateVisibility();
+  }
+
+  /**
+   * @returns {'light'|'dark'}
+   */
+  getTheme() {
+    return this.#theme;
+  }
+
+  /**
+   * Sets the theme: in `dark`, a base map with a dark variant shows it instead.
+   * @param {'light'|'dark'} theme
+   */
+  setTheme(theme) {
+    this.#theme = theme === 'dark' ? 'dark' : 'light';
+    this.#updateVisibility();
+  }
+
+  /**
+   * @returns {boolean} whether the dark variant of the base map is shown
+   */
+  isDarkBasemap() {
+    return this.#theme === 'dark' && DARK_BASEMAPS.includes(this.#basemap);
+  }
+
+  #updateVisibility() {
+    const dark = this.isDarkBasemap();
     this.baseLayers.forEach(item => {
-      item.layer.setVisible(item.name === name);
-      item.thumbnailBox.classList.toggle('selected', item.name === name);
+      const selected = item.name === this.#basemap;
+      const showDark = selected && dark && DARK_BASEMAPS.includes(item.name);
+      if (showDark && !item.layerDark) {
+        item.layerDark = this.#createDarkLayer(item);
+      }
+      item.layer.setVisible(selected && !showDark);
+      item.layerDark?.setVisible(showDark);
+      item.thumbnailBox.classList.toggle('selected', selected);
     });
+  }
+
+  /**
+   * The dark variant of a base map: its style in an own canvas (class `yio-basemap-dark`), which the CSS filter
+   * darkens without the content on top. Added to the base map group, so below the content.
+   * @param {LayerItem} item
+   * @returns {VectorTileLayer}
+   */
+  #createDarkLayer(item) {
+    const layer = new VectorTileLayer({
+      className: 'yio-basemap-dark',
+      declutter: true,
+      visible: false,
+    });
+    Promise.all([
+      applyStyle(layer, item.styleUrl, { webfonts: this.#webfonts }),
+      applyBackground(layer, item.styleUrl),
+    ]).catch(error => {
+      console.error(`Error loading dark base map '${item.name}':`, error);
+    });
+    const layers = this.baseLayerGroup?.getLayers();
+    layers?.insertAt(layers.getArray().indexOf(item.layer) + 1, layer);
+    return layer;
   }
 
   setMap(map) {
@@ -171,7 +243,9 @@ export default class LayerControl extends Control {
     }
     if (map) {
       this.baseLayerGroup = new LayerGroup({
-        layers: this.baseLayers.map(i => i.layer),
+        layers: this.baseLayers.flatMap(i =>
+          i.layerDark ? [i.layer, i.layerDark] : [i.layer],
+        ),
       });
       map.addLayer(this.baseLayerGroup);
     }
