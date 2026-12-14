@@ -19,6 +19,8 @@ import UserPinInteraction from './controls/UserPinInteraction.js';
 import { defaults as defaultControls } from 'ol/control/defaults.js';
 import { createYioAttribution } from './controls/YioAttribution.js';
 import AddressSearchControl from './controls/AddressSearchControl.js';
+import FocusControl from './controls/FocusControl.js';
+import { getTranslations } from './i18n.js';
 
 export class YioMap extends LitElement {
   static styles = [
@@ -48,6 +50,23 @@ export class YioMap extends LitElement {
         cursor: grab;
       }
 
+      /* the focus button is rendered in the zoom control, below zoom out */
+      .ol-zoom .ol-zoom-out:not(:last-child) {
+        border-radius: 0;
+      }
+
+      .ol-zoom .ol-zoom-focus {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0 0 2px 2px;
+      }
+
+      .ol-zoom .ol-zoom-focus svg {
+        width: 0.6em;
+        height: 0.6em;
+      }
+
       .ol-address-search {
         top: 0.5em;
         left: 2.5em;
@@ -75,6 +94,7 @@ export class YioMap extends LitElement {
     sourceLayerVisibility: { type: Object },
     webfonts: { type: String },
     basemap: { type: String, reflect: true },
+    focusExtent: { type: Array },
   };
 
   /** @type {boolean} */
@@ -178,6 +198,16 @@ export class YioMap extends LitElement {
    * @type {LayerControl}
    */
   #layerControl = null;
+
+  /**
+   * @type {Array<number>|null} [west, south, east, north] in EPSG:4326 of the focus button
+   */
+  #focusExtent = null;
+
+  /**
+   * @type {FocusControl}
+   */
+  #focusControl = null;
 
   constructor() {
     super();
@@ -302,6 +332,35 @@ export class YioMap extends LitElement {
     if (this.#addressSearchControl) {
       this.#addressSearchControl.lang = value;
     }
+    this.#updateControlLabels();
+  }
+
+  get focusExtent() {
+    return this.#focusExtent;
+  }
+
+  /**
+   * Show a focus button below zoom in / out that fits the view to this extent.
+   * @param {Array<number>|null} value [west, south, east, north] in EPSG:4326; empty to remove the button
+   */
+  set focusExtent(value) {
+    if (value == null) {
+      this.#focusExtent = null;
+    } else if (
+      Array.isArray(value) &&
+      value.length === 4 &&
+      value.every(Number.isFinite) &&
+      value[0] <= value[2] &&
+      value[1] <= value[3]
+    ) {
+      this.#focusExtent = value;
+    } else {
+      console.warn(
+        `Invalid focusExtent ${JSON.stringify(value)}, expected [west, south, east, north]; ignored.`,
+      );
+      return;
+    }
+    this.#updateFocusControl();
   }
 
   get webfonts() {
@@ -463,8 +522,15 @@ export class YioMap extends LitElement {
    * creates the map instance and essential layers and interactions
    */
   #createMap() {
+    const labels = getTranslations('controls', this.#lang);
     this.#map = new Map({
-      controls: defaultControls({ attribution: false }),
+      controls: defaultControls({
+        attribution: false,
+        zoomOptions: {
+          zoomInTipLabel: labels.zoomIn,
+          zoomOutTipLabel: labels.zoomOut,
+        },
+      }),
     });
     this.#map.addControl(createYioAttribution());
     this.#layerControl = new LayerControl({
@@ -478,6 +544,7 @@ export class YioMap extends LitElement {
     });
     this.#map.addControl(this.#layerControl);
     this.#updateAddressSearchControl();
+    this.#updateFocusControl();
 
     this.#map.addLayer(this.#contentLayer);
 
@@ -605,6 +672,61 @@ export class YioMap extends LitElement {
       this.#map.removeControl(this.#addressSearchControl);
       this.#addressSearchControl = null;
     }
+  }
+
+  /**
+   * Called on a click of the focus button: dispatches the cancelable `focusextent` event; a page that handles the focus
+   * itself (e.g. with its own animation) cancels it with `preventDefault()`, then the view is not fitted.
+   * @param {Array<number>} extent
+   * @returns {boolean} whether to fit the view
+   */
+  #handleFocus = extent =>
+    this.dispatchEvent(
+      new CustomEvent('focusextent', {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        detail: { extent },
+      }),
+    );
+
+  #updateFocusControl() {
+    if (!this.#map) return;
+
+    if (this.#focusExtent && !this.#focusControl) {
+      this.#focusControl = new FocusControl({
+        target: this.#zoomElement(),
+        extent: this.#focusExtent,
+        tipLabel: getTranslations('controls', this.#lang).focus,
+        onFocus: this.#handleFocus,
+      });
+      this.#map.addControl(this.#focusControl);
+    } else if (this.#focusExtent) {
+      this.#focusControl.setExtent(this.#focusExtent);
+    } else if (this.#focusControl) {
+      this.#map.removeControl(this.#focusControl);
+      this.#focusControl = null;
+    }
+  }
+
+  /**
+   * @returns {HTMLElement|undefined} the element of the zoom control (zoom in / out)
+   */
+  #zoomElement() {
+    return /** @type {HTMLElement|undefined} */ (
+      this.#map?.getViewport().querySelector('.ol-zoom') ?? undefined
+    );
+  }
+
+  /**
+   * The tips of zoom in / out and focus in the current language.
+   */
+  #updateControlLabels() {
+    const labels = getTranslations('controls', this.#lang);
+    const zoom = this.#zoomElement();
+    zoom?.querySelector('.ol-zoom-in')?.setAttribute('title', labels.zoomIn);
+    zoom?.querySelector('.ol-zoom-out')?.setAttribute('title', labels.zoomOut);
+    this.#focusControl?.setTipLabel(labels.focus);
   }
 
   render() {

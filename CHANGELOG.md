@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- New `focusExtent` attribute (`[west, south, east, north]` in EPSG:4326): shows a focus button directly below zoom in and out, in the same control, so it is laid out together with them, also on touch devices where the buttons are larger. A click fits the view to the extent. An invalid value is ignored with a console warning; removing the attribute removes the button.
+- New `focusextent` event, fired on a click of the focus button before the view is fitted, with `extent` in `detail`. It can be canceled with `preventDefault()`, so a page can handle the focus itself (e.g. with its own animation). See "Focus button" in the README.
+
+### Changed
+
+- The tips of the zoom in and out buttons follow the UI language (`lang`, `<html lang>`), e.g. "Vergrößern" and "Verkleinern" in German; previously they were always English.
+
 ## [0.17.0] - 2026-12-09
 
 ### Added
