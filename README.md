@@ -109,15 +109,17 @@ Setting `focusExtent` again changes the extent; removing it removes the button. 
 In the dark theme:
 
 - the controls (zoom, focus, attribution, layer control) are dark
-- `positron` is darkened by a CSS filter on the base map only (its own canvas, the content is not filtered); `orthofoto` and `kataster` stay unchanged
-- on `positron`, a `contentMap` URL is loaded with `theme=dark` (other query parameters are kept), so the server can return the colors of the dark mode; on `orthofoto` and `kataster` the content keeps its regular colors. An inline style is used as it is.
+- `positron` and `kataster` are darkened by a CSS filter on the base map only (its own canvas, the content is not filtered); `orthofoto` (aerial imagery) stays unchanged
+- on `positron` and `kataster`, a `contentMap` URL is loaded with `theme=dark` (other query parameters are kept), so the server can return the colors of the dark mode; on `orthofoto` the content keeps its regular colors. An inline style is used as it is.
 
-The filter can be adjusted with the CSS custom property `--yio-map-dark-filter`:
+The filter can be adjusted with the CSS custom property `--yio-map-dark-filter`, the one of a single base map with `--yio-map-dark-filter-<name>` (falls back to `--yio-map-dark-filter`):
 
 ```css
 yio-map {
   --yio-map-dark-filter: invert(0.9) hue-rotate(180deg) saturate(0.8)
     brightness(0.95); /* the default */
+  /* e.g. a calmer kataster only */
+  --yio-map-dark-filter-kataster: invert(0.9) hue-rotate(180deg) saturate(0.5);
 }
 ```
 

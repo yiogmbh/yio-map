@@ -23,8 +23,11 @@ import katasterThumbnail from '../assets/kataster.jpg';
 /** The names of the base maps, the first is the default. */
 export const BASEMAPS = ['positron', 'orthofoto', 'kataster'];
 
-/** The base maps with a dark variant, shown in the dark theme. */
-export const DARK_BASEMAPS = ['positron'];
+/**
+ * The base maps with a dark variant (darkened by a CSS filter), shown in the dark theme; on them the content uses
+ * the colors of the dark mode (`theme=dark`), on the others (orthofoto) its regular colors.
+ */
+export const DARK_BASEMAPS = ['positron', 'kataster'];
 
 export default class LayerControl extends Control {
   /**
@@ -215,14 +218,15 @@ export default class LayerControl extends Control {
   }
 
   /**
-   * The dark variant of a base map: its style in an own canvas (class `yio-basemap-dark`), which the CSS filter
+   * The dark variant of a base map: its style in an own canvas (classes `yio-basemap-dark` and
+   * `yio-basemap-dark-<name>`), which the CSS filter
    * darkens without the content on top. Added to the base map group, so below the content.
    * @param {LayerItem} item
    * @returns {VectorTileLayer}
    */
   #createDarkLayer(item) {
     const layer = new VectorTileLayer({
-      className: 'yio-basemap-dark',
+      className: `yio-basemap-dark yio-basemap-dark-${item.name}`,
       declutter: true,
       visible: false,
     });

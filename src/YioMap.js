@@ -51,17 +51,31 @@ export class YioMap extends LitElement {
         --yio-map-panel-border-color: #4b5563;
       }
 
-      /* the dark variant of positron: the light style in its own canvas, darkened (not the content);
-         --yio-map-dark-filter adjusts the filter */
-      .yio-basemap-dark {
+      /* the dark variant of a base map: the light style in its own canvas, darkened (not the content);
+         --yio-map-dark-filter adjusts the filter, --yio-map-dark-filter-<name> the one of a base map */
+      .yio-basemap-dark-positron {
         filter: var(
-          --yio-map-dark-filter,
-          invert(0.9) hue-rotate(180deg) saturate(0.8) brightness(0.95)
+          --yio-map-dark-filter-positron,
+          var(
+            --yio-map-dark-filter,
+            invert(0.9) hue-rotate(180deg) saturate(0.8) brightness(0.95)
+          )
         );
       }
 
-      /* the thumbnail of positron stands for its dark variant */
-      .map.theme-dark .image-box img[alt='positron'] {
+      .yio-basemap-dark-kataster {
+        filter: var(
+          --yio-map-dark-filter-kataster,
+          var(
+            --yio-map-dark-filter,
+            invert(0.9) hue-rotate(180deg) saturate(0.8) brightness(0.95)
+          )
+        );
+      }
+
+      /* the thumbnails of positron and kataster stand for their dark variants */
+      .map.theme-dark .image-box img[alt='positron'],
+      .map.theme-dark .image-box img[alt='kataster'] {
         filter: invert(0.9) hue-rotate(180deg);
       }
 
