@@ -1,4 +1,4 @@
-MIT License
+yio-map License
 
 Copyright (c) 2025 yio
 
@@ -11,6 +11,13 @@ furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
+The source code responsible for displaying the yio attribution, the yio logo and
+the "yio gmbh" link back to https://yio.at in the map's attribution control,
+MUST NOT be removed or changed. When this software is being used in a website or
+application, the attribution must stay fully visible: it must not be hidden,
+made transparent or translucent, reduced in size, or otherwise obscured, and it
+must not be visually overlapped by other elements.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

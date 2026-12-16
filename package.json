@@ -1,7 +1,7 @@
 {
   "name": "yio-map",
   "description": "Web component for interactive maps using LitElement and OpenLayers",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "yio-map",
   "repository": {
     "type": "git",

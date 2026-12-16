@@ -198,3 +198,12 @@ git push --follow-tags
 ```
 
 Pushing a version tag triggers CI to run tests, build, publish to npm, and create a GitHub release.
+
+## License
+
+yio-map is released under the [yio-map License](LICENSE): the MIT License with one additional condition. You may use, copy, modify and distribute yio-map, also commercially, as long as the copyright notice is kept and the yio attribution stays intact:
+
+- The code that shows the yio logo and the "yio gmbh" link to https://yio.at in the map's attribution control must not be removed or changed.
+- On your page, the attribution must stay fully visible: do not hide it, make it transparent or translucent, shrink it, or cover it with other elements.
+
+Versions up to 0.18.0 were released under the MIT License. If you need different terms, contact yio gmbh at https://yio.at.
