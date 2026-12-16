@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- yio-map is now released under the yio-map License instead of the MIT License. It keeps the MIT permissions and adds one condition: the yio attribution (the yio logo and the "yio gmbh" link to https://yio.at in the map's attribution control) must not be removed or changed, and on a website or in an application it must stay fully visible, not hidden, made transparent, reduced in size, otherwise obscured or overlapped by other elements. See "License" in the README. Versions up to 0.18.0 remain under the MIT License.
+- The `license` field in `package.json` is now `SEE LICENSE IN LICENSE` instead of `MIT`; license scanners that expect an SPDX identifier may report the package as having an unknown or custom license.
+
 ## [0.18.0] - 2026-12-14
 
 ### Added
