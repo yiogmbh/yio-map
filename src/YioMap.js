@@ -135,6 +135,7 @@ export class YioMap extends LitElement {
     sourceLayerVisibility: { type: Object },
     webfonts: { type: String },
     basemap: { type: String, reflect: true },
+    basemapUrls: { type: Object },
     focusExtent: { type: Array },
     theme: { type: String },
   };
@@ -235,6 +236,11 @@ export class YioMap extends LitElement {
    * @type {string} name of the visible base map
    */
   #basemap = BASEMAPS[0];
+
+  /**
+   * @type {Object<string, string>|null} URLs of the base maps by name, overriding the defaults
+   */
+  #basemapUrls = null;
 
   /**
    * @type {LayerControl}
@@ -559,6 +565,39 @@ export class YioMap extends LitElement {
     this.#updateContentTheme();
   }
 
+  get basemapUrls() {
+    return this.#basemapUrls;
+  }
+
+  set basemapUrls(value) {
+    if (value == null) {
+      this.#basemapUrls = null;
+    } else if (typeof value !== 'object' || Array.isArray(value)) {
+      console.warn(
+        `Invalid basemapUrls ${JSON.stringify(value)}, expected an object with URLs by base map name; ignored.`,
+      );
+      return;
+    } else {
+      /** @type {Object<string, string>} */
+      const urls = {};
+      for (const [name, url] of Object.entries(value)) {
+        if (!BASEMAPS.includes(name)) {
+          console.warn(
+            `Unknown base map '${name}' in basemapUrls, expected one of ${BASEMAPS.join(', ')}; ignored.`,
+          );
+        } else if (typeof url === 'string' && url !== '') {
+          urls[name] = url;
+        } else if (url != null && url !== '') {
+          console.warn(
+            `Invalid URL ${JSON.stringify(url)} of '${name}' in basemapUrls, expected a string; ignored.`,
+          );
+        }
+      }
+      this.#basemapUrls = urls;
+    }
+    this.#layerControl?.setUrls(this.#basemapUrls);
+  }
+
   get editFeatures() {
     const features = this.#userEditInteraction
       .getEditLayer()
@@ -700,6 +739,7 @@ export class YioMap extends LitElement {
     this.#layerControl = new LayerControl({
       map: this.#map,
       webfonts: this._getWebfontsUrl(),
+      urls: this.#basemapUrls,
       basemap: this.#basemap,
       theme: this.#resolvedTheme,
       onBasemapChange: name => {
