@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.20.0] - 2026-12-29
+
+### Added
+
+- New `static` attribute for non-interactive maps, e.g. small previews on detail pages: no pan and zoom (also not by mouse wheel or keyboard), no selection, pinning or editing, and no controls except the attribution. A click on the map reaches an enclosing link or a `click` handler of the page, so a wrapper with `pointer-events: none` is no longer needed. It can be switched at any time, e.g. to turn a preview into a full map in place; the pin, the selection and the edits are kept. See "Static map" in the README.
+- New `controls` attribute: the controls shown on a `static` map, `zoom` and / or `focus` separated by spaces (default: none). `focus` needs `focusExtent`. Clicks on these buttons don't follow an enclosing link. An unknown name is ignored with a console warning; without `static`, the attribute has no effect.
+- New `basemapUrls` attribute: an object with URLs by base map name (`positron`, `orthofoto`, `kataster`) that replaces some or all of the default third-party URLs, e.g. with a caching proxy. Each takes a Mapbox/MapLibre style URL; `orthofoto` also takes a tile URL template with `{z}`, `{x}` and `{y}`. It can be changed at any time. An unknown name or a URL that isn't a string is ignored with a console warning. See "Base map URLs" in the README.
+
+### Changed
+
+- The `orthofoto` base map no longer requests tiles outside the area covered by the basemap.at orthophoto (Austria), and its attribution is shown only while the view overlaps that area.
+
 ## [0.19.0] - 2026-12-16
 
 ### Changed
