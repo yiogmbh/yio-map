@@ -15,18 +15,20 @@ vi.mock('ol-mapbox-style', async importOriginal => {
 
 const apply = vi.mocked((await import('ol-mapbox-style')).default);
 await import('../src/index.js');
-const { default: LayerControl, BASEMAP_URLS } =
-  await import('../src/controls/LayerControl.js');
+const {
+  default: LayerControl,
+  BASEMAP_URLS,
+  basemapStyle,
+} = await import('../src/controls/LayerControl.js');
 
 const { default: Map } = await import('ol/Map.js');
 
 /** @typedef {import('../src/YioMap.js').YioMap} YioMap */
-/** @typedef {import('ol/layer/Tile.js').default} TileLayer */
-/** @typedef {import('ol/source/ImageTile.js').default} ImageTile */
 
 const PROXY_POSITRON = 'https://ofm.tiles.example.org/styles/positron';
 const PROXY_KATASTER = 'https://kataster.example.org/style_basic.json';
 const PROXY_ORTHOFOTO = 'https://ortho.example.org/{z}/{y}/{x}.jpg';
+const PROXY_ORTHOFOTO_STYLE = 'https://ortho.example.org/style.json';
 
 /**
  * @param {string} markup
@@ -41,19 +43,13 @@ async function fixture(markup) {
   return el;
 }
 
-/** @returns {string[]} the style URLs passed to apply() */
-function appliedUrls() {
-  return apply.mock.calls.map(call => /** @type {string} */ (call[1]));
-}
-
 /**
- * @param {InstanceType<typeof LayerControl>} control
- * @returns {ImageTile} the tile source of the orthofoto layer (it has no getter for its URL)
+ * @returns {string[]} what apply() loaded: the style URLs, and for a generated orthofoto style its tile URL
+ * template
  */
-function orthofotoSource(control) {
-  const item = control.baseLayers.find(i => i.name === 'orthofoto');
-  return /** @type {ImageTile} */ (
-    /** @type {TileLayer} */ (item.layer).getSource()
+function appliedUrls() {
+  return apply.mock.calls.map(call =>
+    typeof call[1] === 'string' ? call[1] : call[1].sources.orthofoto.tiles[0],
   );
 }
 
@@ -61,15 +57,51 @@ beforeEach(() => {
   apply.mockClear();
 });
 
+describe('basemapStyle', () => {
+  it('wraps an orthofoto tile URL template into a raster style', () => {
+    expect(basemapStyle('orthofoto', PROXY_ORTHOFOTO)).toEqual({
+      version: 8,
+      name: 'orthofoto',
+      sources: {
+        orthofoto: {
+          type: 'raster',
+          tiles: [PROXY_ORTHOFOTO],
+          tileSize: 256,
+          minzoom: 0,
+          maxzoom: 19,
+          bounds: [8.782379, 46.35877, 17.5, 49.037872],
+          attribution: '<a href="https://basemap.at">© basemap.at</a>',
+        },
+      },
+      layers: [{ id: 'orthofoto', type: 'raster', source: 'orthofoto' }],
+    });
+  });
+
+  it('keeps style URLs', () => {
+    expect(basemapStyle('orthofoto', PROXY_ORTHOFOTO_STYLE)).toBe(
+      PROXY_ORTHOFOTO_STYLE,
+    );
+    expect(basemapStyle('positron', PROXY_POSITRON)).toBe(PROXY_POSITRON);
+    expect(basemapStyle('kataster', BASEMAP_URLS.kataster)).toBe(
+      BASEMAP_URLS.kataster,
+    );
+  });
+});
+
 describe('LayerControl base map URLs', () => {
-  it('uses the default URLs', () => {
+  it('loads all base maps as styles from the default URLs', () => {
     const control = new LayerControl();
 
     expect(control.getUrls()).toEqual(BASEMAP_URLS);
     expect(appliedUrls()).toEqual([
       BASEMAP_URLS.positron,
+      BASEMAP_URLS.orthofoto,
       BASEMAP_URLS.kataster,
     ]);
+    // orthofoto: the raster style generated from the basemap.at template
+    expect(apply.mock.calls[1][1]).toEqual(
+      basemapStyle('orthofoto', BASEMAP_URLS.orthofoto),
+    );
   });
 
   it('overrides some URLs and keeps the defaults of the others', () => {
@@ -82,21 +114,29 @@ describe('LayerControl base map URLs', () => {
       orthofoto: PROXY_ORTHOFOTO,
       kataster: BASEMAP_URLS.kataster,
     });
-    expect(appliedUrls()).toEqual([PROXY_POSITRON, BASEMAP_URLS.kataster]);
+    expect(appliedUrls()).toEqual([
+      PROXY_POSITRON,
+      PROXY_ORTHOFOTO,
+      BASEMAP_URLS.kataster,
+    ]);
   });
 
-  it('changes only the tile source of the orthofoto', () => {
+  it('loads an orthofoto style URL as it is', () => {
+    new LayerControl({ urls: { orthofoto: PROXY_ORTHOFOTO_STYLE } });
+
+    expect(apply.mock.calls[1][1]).toBe(PROXY_ORTHOFOTO_STYLE);
+  });
+
+  it('loads a changed orthofoto into a new layer, and keeps it visible', () => {
     const control = new LayerControl({ basemap: 'orthofoto' });
-    const layer = control.baseLayers[1].layer;
-    const setUrl = vi.spyOn(orthofotoSource(control), 'setUrl');
+    const old = control.baseLayers[1].layer;
     apply.mockClear();
 
-    control.setUrls({ orthofoto: PROXY_ORTHOFOTO });
+    control.setUrls({ orthofoto: PROXY_ORTHOFOTO_STYLE });
 
-    expect(setUrl).toHaveBeenCalledExactlyOnceWith(PROXY_ORTHOFOTO);
-    expect(control.baseLayers[1].layer).toBe(layer);
-    expect(layer.getVisible()).toBe(true);
-    expect(apply).not.toHaveBeenCalled();
+    expect(appliedUrls()).toEqual([PROXY_ORTHOFOTO_STYLE]);
+    expect(control.baseLayers[1].layer).not.toBe(old);
+    expect(control.baseLayers[1].layer.getVisible()).toBe(true);
   });
 
   it('loads only a changed style again, and keeps the visible base map', () => {
@@ -141,14 +181,15 @@ describe('LayerControl base map URLs', () => {
     const control = new LayerControl({
       urls: { positron: PROXY_POSITRON, orthofoto: PROXY_ORTHOFOTO },
     });
-    const setUrl = vi.spyOn(orthofotoSource(control), 'setUrl');
     apply.mockClear();
 
     control.setUrls(null);
 
     expect(control.getUrls()).toEqual(BASEMAP_URLS);
-    expect(appliedUrls()).toEqual([BASEMAP_URLS.positron]);
-    expect(setUrl).toHaveBeenCalledExactlyOnceWith(BASEMAP_URLS.orthofoto);
+    expect(appliedUrls()).toEqual([
+      BASEMAP_URLS.positron,
+      BASEMAP_URLS.orthofoto,
+    ]);
   });
 });
 

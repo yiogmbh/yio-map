@@ -81,10 +81,10 @@ The base maps load from third-party servers by default:
 | Base map | Default URL | Kind |
 |---|---|---|
 | `positron` | `https://tiles.openfreemap.org/styles/positron` | style URL (OpenFreeMap) |
-| `orthofoto` | `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpg` | XYZ tile URL template (basemap.at) |
+| `orthofoto` | `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpg` | XYZ tile URL template (basemap.at, which publishes no style for it) |
 | `kataster` | `https://kataster.bev.gv.at/styles/kataster/style_basic.json` | style URL (BEV) |
 
-`basemapUrls` replaces some or all of them, e.g. with a caching proxy; a base map not listed keeps its default:
+`basemapUrls` replaces some or all of them with the same map from another server, e.g. a caching proxy; a base map not listed keeps its default:
 
 ```html
 <yio-map
@@ -92,11 +92,11 @@ The base maps load from third-party servers by default:
 ></yio-map>
 ```
 
-- `positron` and `kataster` take a Mapbox/MapLibre style URL, `orthofoto` a tile URL template with `{z}`, `{x}` and `{y}`. Relative URLs are resolved against the page.
-- The attributions of `positron` and `kataster` come from their styles. `orthofoto` keeps the basemap.at attribution, so only point it at the same imagery (e.g. a proxy).
+- Every base map takes a Mapbox/MapLibre style URL. `orthofoto` also takes a tile URL template with `{z}`, `{x}` and `{y}`: yio-map wraps it into a raster style with the attribution, extent and zoom levels (0–19) of the basemap.at orthophoto. Relative URLs are resolved against the page.
+- The attributions come from the styles; that of the orthophoto shows while the view overlaps Austria.
+- Meant for the same maps: the thumbnails of the layer control, and the dark variants of `positron` and `kataster`, are made for them.
 - It can change at any time: a changed style is loaded again, the base map shown stays selected.
 - An unknown base map name or a URL that isn't a string is ignored with a console warning; `null` or an empty string keeps the default.
-- The defaults are exported as `BASEMAP_URLS` from `src/controls/LayerControl.js`.
 
 ### Focus button
 

@@ -1,8 +1,6 @@
 import apply, { applyBackground, applyStyle } from 'ol-mapbox-style';
 import Control from 'ol/control/Control.js';
-import TileLayer from 'ol/layer/Tile.js';
 import VectorTileLayer from 'ol/layer/VectorTile.js';
-import { ImageTile } from 'ol/source.js';
 import LayerGroup from 'ol/layer/Group.js';
 import { unByKey } from 'ol/Observable.js';
 import positronThumbnail from '../assets/positron.jpg';
@@ -13,9 +11,8 @@ import katasterThumbnail from '../assets/kataster.jpg';
  * @typedef {Object} LayerItem
  * @property {string} name
  * @property {string} image
- * @property {boolean=} tiles whether `url` is an XYZ tile URL template (orthofoto) instead of a style URL
- * @property {string} url the style URL, or the tile URL template with `tiles`
- * @property {TileLayer|LayerGroup} layer
+ * @property {string} url the style URL, or for orthofoto also an XYZ tile URL template (see `basemapStyle()`)
+ * @property {LayerGroup} layer the layer group the style is loaded into
  * @property {VectorTileLayer=} layerDark the dark variant: the style in its own canvas, darkened by the CSS filter
  *   of the class `yio-basemap-dark` (created when first shown)
  * @property {HTMLDivElement} thumbnailBox
@@ -32,7 +29,8 @@ export const DARK_BASEMAPS = ['positron', 'kataster'];
 
 /**
  * The default URLs of the base maps: a Mapbox/MapLibre style URL (positron, kataster) or an XYZ tile URL template
- * with `{z}`, `{x}` and `{y}` (orthofoto). `basemapUrls` of the map overrides them, e.g. with a caching proxy.
+ * with `{z}`, `{x}` and `{y}` (orthofoto: basemap.at publishes no style for it). `basemapUrls` of the map
+ * overrides them, e.g. with a caching proxy.
  */
 export const BASEMAP_URLS = Object.freeze({
   positron: 'https://tiles.openfreemap.org/styles/positron',
@@ -41,8 +39,39 @@ export const BASEMAP_URLS = Object.freeze({
   kataster: 'https://kataster.bev.gv.at/styles/kataster/style_basic.json',
 });
 
-/** Attribution of the orthofoto tiles; the style base maps bring their own. */
-const ORTHOFOTO_ATTRIBUTION = '<a href="https://basemap.at">© basemap.at</a>';
+/**
+ * Source of the generated orthofoto style, as a style would describe the basemap.at orthophoto: its attribution,
+ * the extent and the zoom levels of the layer `bmaporthofoto30cm` in the WMTS capabilities of basemap.at (tiles
+ * outside the extent don't exist; beyond zoom 19 the map scales up the zoom 19 tiles).
+ */
+const ORTHOFOTO_SOURCE = Object.freeze({
+  type: 'raster',
+  tileSize: 256,
+  minzoom: 0,
+  maxzoom: 19,
+  bounds: [8.782379, 46.35877, 17.5, 49.037872],
+  attribution: '<a href="https://basemap.at">© basemap.at</a>',
+});
+
+/**
+ * The style of a base map for `apply()` of `ol-mapbox-style`: its URL, or for an orthofoto tile URL template
+ * (with `{z}`) a raster style generated from it, so all base maps load the same way. An orthofoto style URL (e.g.
+ * of a proxy that serves one) is loaded as it is.
+ * @param {string} name name of the base map
+ * @param {string} url its style URL or (orthofoto) tile URL template
+ * @returns {string|Object} style URL or style object
+ */
+export function basemapStyle(name, url) {
+  if (name !== 'orthofoto' || !url.includes('{z}')) {
+    return url;
+  }
+  return {
+    version: 8,
+    name: 'orthofoto',
+    sources: { orthofoto: { ...ORTHOFOTO_SOURCE, tiles: [url] } },
+    layers: [{ id: 'orthofoto', type: 'raster', source: 'orthofoto' }],
+  };
+}
 
 export default class LayerControl extends Control {
   /**
@@ -101,7 +130,7 @@ export default class LayerControl extends Control {
 
   baseLayers = [
     { name: 'positron', image: positronThumbnail },
-    { name: 'orthofoto', image: orthoThumbnail, tiles: true },
+    { name: 'orthofoto', image: orthoThumbnail },
     { name: 'kataster', image: katasterThumbnail },
   ].map(
     /**
@@ -177,9 +206,8 @@ export default class LayerControl extends Control {
   }
 
   /**
-   * Sets the URLs of the base maps; a missing name falls back to its default in `BASEMAP_URLS`. A changed style
-   * is loaded into a new layer (its dark variant is created again when needed), a changed orthofoto template
-   * only changes the tile source.
+   * Sets the URLs of the base maps; a missing name falls back to its default in `BASEMAP_URLS`. A changed URL is
+   * loaded into a new layer (its dark variant is created again when needed).
    * @param {Object<string, string>|null} [urls] URLs by name
    */
   setUrls(urls) {
@@ -190,12 +218,6 @@ export default class LayerControl extends Control {
         return;
       }
       item.url = url;
-      if (item.tiles) {
-        /** @type {ImageTile} */ (
-          /** @type {TileLayer} */ (item.layer).getSource()
-        ).setUrl(url);
-        return;
-      }
       const old = item.layer;
       item.layer = this.#createLayer(item);
       layers?.setAt(layers.getArray().indexOf(old), item.layer);
@@ -247,24 +269,15 @@ export default class LayerControl extends Control {
   }
 
   /**
-   * The layer of a base map, hidden (`setBasemap()` shows it): the tile layer of a URL template, or a layer
-   * group the style is loaded into.
+   * The layer of a base map, hidden (`setBasemap()` shows it): a layer group its style is loaded into.
    * @param {LayerItem} item
-   * @returns {TileLayer|LayerGroup}
+   * @returns {LayerGroup}
    */
   #createLayer(item) {
-    if (item.tiles) {
-      return new TileLayer({
-        visible: false,
-        source: new ImageTile({
-          maxZoom: 19,
-          url: item.url,
-          attributions: ORTHOFOTO_ATTRIBUTION,
-        }),
-      });
-    }
     const layer = new LayerGroup({ visible: false });
-    apply(layer, item.url, { webfonts: this.#webfonts }).catch(error => {
+    apply(layer, basemapStyle(item.name, item.url), {
+      webfonts: this.#webfonts,
+    }).catch(error => {
       console.error(`Error loading base map '${item.name}':`, error);
     });
     return layer;
