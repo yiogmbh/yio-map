@@ -1,6 +1,7 @@
 import { it, describe, expect, afterEach, vi } from 'vitest';
 import '../src/index.js';
 import LayerControl, { BASEMAPS } from '../src/controls/LayerControl.js';
+import { transformExtent } from 'ol/proj.js';
 
 /** @typedef {import('../src/YioMap.js').YioMap} YioMap */
 
@@ -63,6 +64,53 @@ describe('LayerControl base maps', () => {
 
   it('allows positron, orthofoto and kataster', () => {
     expect(BASEMAPS).toEqual(['positron', 'orthofoto', 'kataster']);
+  });
+
+  it('loads the orthofoto as a raster layer with the extent and attribution of basemap.at', async () => {
+    const control = new LayerControl();
+    const orthofoto = control.baseLayers.find(
+      item => item.name === 'orthofoto',
+    );
+
+    // the generated style needs no network: apply() builds the layer, then sets its source
+    const source = await vi.waitFor(() => {
+      const [tileLayer] = orthofoto.layer.getLayers().getArray();
+      const tileSource =
+        /** @type {import('ol/source/TileJSON.js').default} */ (
+          /** @type {import('ol/layer/Tile.js').default} */ (
+            tileLayer
+          )?.getSource()
+        );
+      expect(tileSource?.getState()).toBe('ready');
+      return tileSource;
+    });
+
+    const [west, south, east, north] = transformExtent(
+      source.getTileGrid().getExtent(),
+      'EPSG:3857',
+      'EPSG:4326',
+    );
+    expect([west, south, east, north].map(v => v.toFixed(3))).toEqual([
+      '8.782',
+      '46.359',
+      '17.500',
+      '49.038',
+    ]);
+    expect(source.getTileGrid().getMaxZoom()).toBe(19);
+    expect(source.getTileUrlFunction()([12, 2234, 1419], 1, null)).toBe(
+      'https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/12/1419/2234.jpg',
+    );
+    // the attribution shows while the view overlaps the extent of the orthophoto
+    const attributionsAt = (/** @type {number[]} */ lonLatExtent) =>
+      source.getAttributions()(
+        /** @type {any} */ ({
+          extent: transformExtent(lonLatExtent, 'EPSG:4326', 'EPSG:3857'),
+        }),
+      );
+    expect(String(attributionsAt([16.3, 48.1, 16.5, 48.3]))).toContain(
+      'basemap.at',
+    );
+    expect(attributionsAt([2.2, 48.8, 2.4, 48.9])).toBeNull();
   });
 });
 

@@ -1,8 +1,6 @@
 import apply, { applyBackground, applyStyle } from 'ol-mapbox-style';
 import Control from 'ol/control/Control.js';
-import TileLayer from 'ol/layer/Tile.js';
 import VectorTileLayer from 'ol/layer/VectorTile.js';
-import { ImageTile } from 'ol/source.js';
 import LayerGroup from 'ol/layer/Group.js';
 import { unByKey } from 'ol/Observable.js';
 import positronThumbnail from '../assets/positron.jpg';
@@ -13,8 +11,8 @@ import katasterThumbnail from '../assets/kataster.jpg';
  * @typedef {Object} LayerItem
  * @property {string} name
  * @property {string} image
- * @property {string=} styleUrl
- * @property {TileLayer|LayerGroup} layer
+ * @property {string} url the style URL, or for orthofoto also an XYZ tile URL template (see `basemapStyle()`)
+ * @property {LayerGroup} layer the layer group the style is loaded into
  * @property {VectorTileLayer=} layerDark the dark variant: the style in its own canvas, darkened by the CSS filter
  *   of the class `yio-basemap-dark` (created when first shown)
  * @property {HTMLDivElement} thumbnailBox
@@ -29,12 +27,60 @@ export const BASEMAPS = ['positron', 'orthofoto', 'kataster'];
  */
 export const DARK_BASEMAPS = ['positron', 'kataster'];
 
+/**
+ * The default URLs of the base maps: a Mapbox/MapLibre style URL (positron, kataster) or an XYZ tile URL template
+ * with `{z}`, `{x}` and `{y}` (orthofoto: basemap.at publishes no style for it). `basemapUrls` of the map
+ * overrides them, e.g. with a caching proxy.
+ */
+export const BASEMAP_URLS = Object.freeze({
+  positron: 'https://tiles.openfreemap.org/styles/positron',
+  orthofoto:
+    'https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpg',
+  kataster: 'https://kataster.bev.gv.at/styles/kataster/style_basic.json',
+});
+
+/**
+ * Source of the generated orthofoto style, as a style would describe the basemap.at orthophoto: its attribution,
+ * the extent and the zoom levels of the layer `bmaporthofoto30cm` in the WMTS capabilities of basemap.at (tiles
+ * outside the extent don't exist; beyond zoom 19 the map scales up the zoom 19 tiles).
+ */
+const ORTHOFOTO_SOURCE = Object.freeze({
+  type: 'raster',
+  tileSize: 256,
+  minzoom: 0,
+  maxzoom: 19,
+  bounds: [8.782379, 46.35877, 17.5, 49.037872],
+  attribution: '<a href="https://basemap.at">© basemap.at</a>',
+});
+
+/**
+ * The style of a base map for `apply()` of `ol-mapbox-style`: its URL, or for an orthofoto tile URL template
+ * (with `{z}`) a raster style generated from it, so all base maps load the same way. An orthofoto style URL (e.g.
+ * of a proxy that serves one) is loaded as it is.
+ * @param {string} name name of the base map
+ * @param {string} url its style URL or (orthofoto) tile URL template
+ * @returns {string|Object} style URL or style object
+ */
+export function basemapStyle(name, url) {
+  if (name !== 'orthofoto' || !url.includes('{z}')) {
+    return url;
+  }
+  return {
+    version: 8,
+    name: 'orthofoto',
+    sources: { orthofoto: { ...ORTHOFOTO_SOURCE, tiles: [url] } },
+    layers: [{ id: 'orthofoto', type: 'raster', source: 'orthofoto' }],
+  };
+}
+
 export default class LayerControl extends Control {
   /**
    * @param {Object} [opt_options] Control options.
    * @param {import('ol/Map.js').default} [opt_options.map] The map (unused, the map sets itself).
    * @param {HTMLElement|string} [opt_options.target] Element to render the control into.
    * @param {string} [opt_options.webfonts] URL template for the web fonts of the base map styles.
+   * @param {Object<string, string>} [opt_options.urls] URLs of the base maps by name, instead of the
+   * defaults in `BASEMAP_URLS`; a missing name keeps its default.
    * @param {string} [opt_options.basemap] Name of the base map to show first (one of `BASEMAPS`).
    * @param {'light'|'dark'} [opt_options.theme] Theme: in `dark`, base maps with a dark variant show it.
    * @param {function(string): void} [opt_options.onBasemapChange] Called with the name of the base map
@@ -60,19 +106,14 @@ export default class LayerControl extends Control {
       target: options.target,
     });
 
+    this.#webfonts = options.webfonts;
     this.baseLayers.forEach(item => {
-      if (item.styleUrl) {
-        apply(/** @type {LayerGroup} */ (item.layer), item.styleUrl, {
-          webfonts: options.webfonts,
-        }).catch(error => {
-          console.error(`Error loading base map '${item.name}':`, error);
-        });
-      }
+      item.url = options.urls?.[item.name] || BASEMAP_URLS[item.name];
+      item.layer = this.#createLayer(item);
       container.appendChild(item.thumbnailBox);
     });
 
     this.layerControlElement = container;
-    this.#webfonts = options.webfonts;
     this.#theme = options.theme === 'dark' ? 'dark' : 'light';
     this.#onBasemapChange = options.onBasemapChange;
     this.setBasemap(options.basemap || BASEMAPS[0]);
@@ -88,41 +129,16 @@ export default class LayerControl extends Control {
   }
 
   baseLayers = [
-    {
-      name: 'positron',
-      image: positronThumbnail,
-      styleUrl: 'https://tiles.openfreemap.org/styles/positron',
-    },
-    {
-      name: 'orthofoto',
-      image: orthoThumbnail,
-      layer: new TileLayer({
-        visible: false,
-        source: new ImageTile({
-          maxZoom: 19,
-          url: 'https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpg',
-          attributions: '<a href="https://basemap.at">© basemap.at</a>',
-        }),
-      }),
-      visible: false,
-    },
-    {
-      name: 'kataster',
-      image: katasterThumbnail,
-      styleUrl: 'https://kataster.bev.gv.at/styles/kataster/style_basic.json',
-    },
+    { name: 'positron', image: positronThumbnail },
+    { name: 'orthofoto', image: orthoThumbnail },
+    { name: 'kataster', image: katasterThumbnail },
   ].map(
     /**
+     * The layers are created in the constructor, which knows the options (URLs, web fonts).
      * @param {Partial<LayerItem>} item
      * @returns {LayerItem}
      */
     item => {
-      if (item.styleUrl) {
-        // the style is applied in the constructor, which knows the options;
-        // visibility is set by setBasemap()
-        item.layer = new LayerGroup({ visible: false });
-      }
-
       const thumbnailBox = document.createElement('div');
       thumbnailBox.classList.add('image-box');
 
@@ -181,6 +197,41 @@ export default class LayerControl extends Control {
   }
 
   /**
+   * @returns {Object<string, string>} the URLs of the base maps by name, the defaults included
+   */
+  getUrls() {
+    return Object.fromEntries(
+      this.baseLayers.map(item => [item.name, item.url]),
+    );
+  }
+
+  /**
+   * Sets the URLs of the base maps; a missing name falls back to its default in `BASEMAP_URLS`. A changed URL is
+   * loaded into a new layer (its dark variant is created again when needed).
+   * @param {Object<string, string>|null} [urls] URLs by name
+   */
+  setUrls(urls) {
+    const layers = this.baseLayerGroup?.getLayers();
+    this.baseLayers.forEach(item => {
+      const url = urls?.[item.name] || BASEMAP_URLS[item.name];
+      if (url === item.url) {
+        return;
+      }
+      item.url = url;
+      const old = item.layer;
+      item.layer = this.#createLayer(item);
+      layers?.setAt(layers.getArray().indexOf(old), item.layer);
+      old.dispose();
+      if (item.layerDark) {
+        layers?.remove(item.layerDark);
+        item.layerDark.dispose();
+        item.layerDark = undefined;
+      }
+    });
+    this.#updateVisibility();
+  }
+
+  /**
    * @returns {'light'|'dark'}
    */
   getTheme() {
@@ -218,6 +269,21 @@ export default class LayerControl extends Control {
   }
 
   /**
+   * The layer of a base map, hidden (`setBasemap()` shows it): a layer group its style is loaded into.
+   * @param {LayerItem} item
+   * @returns {LayerGroup}
+   */
+  #createLayer(item) {
+    const layer = new LayerGroup({ visible: false });
+    apply(layer, basemapStyle(item.name, item.url), {
+      webfonts: this.#webfonts,
+    }).catch(error => {
+      console.error(`Error loading base map '${item.name}':`, error);
+    });
+    return layer;
+  }
+
+  /**
    * The dark variant of a base map: its style in an own canvas (classes `yio-basemap-dark` and
    * `yio-basemap-dark-<name>`), which the CSS filter
    * darkens without the content on top. Added to the base map group, so below the content.
@@ -231,8 +297,8 @@ export default class LayerControl extends Control {
       visible: false,
     });
     Promise.all([
-      applyStyle(layer, item.styleUrl, { webfonts: this.#webfonts }),
-      applyBackground(layer, item.styleUrl),
+      applyStyle(layer, item.url, { webfonts: this.#webfonts }),
+      applyBackground(layer, item.url),
     ]).catch(error => {
       console.error(`Error loading dark base map '${item.name}':`, error);
     });

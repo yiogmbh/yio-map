@@ -74,6 +74,30 @@ map.addEventListener('change', event => {
 map.basemap = sessionStorage.getItem('basemap') ?? 'positron';
 ```
 
+#### Base map URLs
+
+The base maps load from third-party servers by default:
+
+| Base map | Default URL | Kind |
+|---|---|---|
+| `positron` | `https://tiles.openfreemap.org/styles/positron` | style URL (OpenFreeMap) |
+| `orthofoto` | `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpg` | XYZ tile URL template (basemap.at, which publishes no style for it) |
+| `kataster` | `https://kataster.bev.gv.at/styles/kataster/style_basic.json` | style URL (BEV) |
+
+`basemapUrls` replaces some or all of them with the same map from another server, e.g. a caching proxy; a base map not listed keeps its default:
+
+```html
+<yio-map
+  basemapUrls='{"positron": "https://ofm.tiles.example.org/styles/positron"}'
+></yio-map>
+```
+
+- Every base map takes a Mapbox/MapLibre style URL. `orthofoto` also takes a tile URL template with `{z}`, `{x}` and `{y}`: yio-map wraps it into a raster style with the attribution, extent and zoom levels (0–19) of the basemap.at orthophoto. Relative URLs are resolved against the page.
+- The attributions come from the styles; that of the orthophoto shows while the view overlaps Austria.
+- Meant for the same maps: the thumbnails of the layer control, and the dark variants of `positron` and `kataster`, are made for them.
+- It can change at any time: a changed style is loaded again, the base map shown stays selected.
+- An unknown base map name or a URL that isn't a string is ignored with a console warning; `null` or an empty string keeps the default.
+
 ### Focus button
 
 `focusExtent` adds a focus button directly below zoom in and out, in the same control (laid out together with them, also on touch devices). A click fits the view to the extent, given as `[west, south, east, north]` in EPSG:4326:
@@ -164,6 +188,7 @@ The map page then passes the query parameter on, e.g. `<yio-map basemap="orthofo
 | `lang` | `string` | Override UI language (defaults to `<html lang>`, then browser language, then `en`) of the address search and the control tips. Supported: `en`, `de` |
 | `webfonts` | `string` | URL template for the label fonts of the content and base maps, see [Fonts](#fonts) |
 | `basemap` | `string` | Base map below the content map: `positron` (default), `orthofoto` or `kataster`. Reflects the user's choice in the layer control; an unknown value is ignored with a console warning |
+| `basemapUrls` | `object` | URLs of the base maps by name, replacing the defaults (e.g. with a caching proxy), see [Base map URLs](#base-map-urls) |
 | `theme` | `string` | Color theme: `auto` (default, follows the class `dark` or `data-theme="dark"` on `<html>`), `light` or `dark`, see [Dark mode](#dark-mode); an unknown value is ignored with a console warning |
 | `focusExtent` | `[west, south, east, north]` | Show a focus button below zoom in and out that fits the view to this extent (EPSG:4326), see [Focus button](#focus-button); an invalid value is ignored with a console warning |
 
