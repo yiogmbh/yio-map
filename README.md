@@ -147,26 +147,34 @@ yio-map {
 }
 ```
 
-### Map preview inside a link
+### Static map
 
-A small map can serve as a link to a full map page. With `pointer-events: none` the map doesn't pan or zoom, but its controls stay clickable (OpenLayers enables them) and don't follow the link. This keeps the link's `basemap` in step with the preview:
+`static` turns the map into a non-interactive one, e.g. a small preview on a detail page: no pan and zoom (also not by keyboard or mouse wheel), no selection, pinning or editing, and no controls except the attribution. `controls` shows the zoom buttons, the focus button (needs `focusExtent`), or both:
 
 ```html
-<a id="preview" href="/map?basemap=positron">
-  <div style="pointer-events: none">
-    <yio-map center="[16.37, 48.21]" zoom="15" style="height: 200px"></yio-map>
-  </div>
+<yio-map static></yio-map>
+<yio-map static controls="zoom focus" focusExtent="[14.4, 47.4, 17.1, 49.0]"></yio-map>
+```
+
+- A click on the map is a regular `click` on the element, which bubbles to an enclosing link or a handler of the page. Clicks on the zoom and focus buttons do neither.
+- Properties still apply when set by the page (`center`, `zoom`, `basemap`, `theme`, `geojsonSources`, ...), as does `setPin()`.
+- `static` can be switched at any time, e.g. to turn a preview into a full map in place. The pin, the selection and the edits are kept.
+- `controls` has no effect without `static`.
+
+### Map preview inside a link
+
+A small static map can serve as a link to a full map page, on the same base map:
+
+```html
+<a href="/map?basemap=orthofoto">
+  <yio-map
+    static
+    basemap="orthofoto"
+    center="[16.37, 48.21]"
+    zoom="15"
+    style="height: 200px"
+  ></yio-map>
 </a>
-<script>
-  const link = document.getElementById('preview');
-  link.querySelector('yio-map').addEventListener('change', event => {
-    if (event.detail.changedProperties.has('basemap')) {
-      const url = new URL(link.href);
-      url.searchParams.set('basemap', event.target.basemap);
-      link.href = url.href;
-    }
-  });
-</script>
 ```
 
 The map page then passes the query parameter on, e.g. `<yio-map basemap="orthofoto">` from the server, or `map.basemap = new URLSearchParams(location.search).get('basemap')` (no parameter falls back to `positron`).
@@ -191,6 +199,8 @@ The map page then passes the query parameter on, e.g. `<yio-map basemap="orthofo
 | `basemapUrls` | `object` | URLs of the base maps by name, replacing the defaults (e.g. with a caching proxy), see [Base map URLs](#base-map-urls) |
 | `theme` | `string` | Color theme: `auto` (default, follows the class `dark` or `data-theme="dark"` on `<html>`), `light` or `dark`, see [Dark mode](#dark-mode); an unknown value is ignored with a console warning |
 | `focusExtent` | `[west, south, east, north]` | Show a focus button below zoom in and out that fits the view to this extent (EPSG:4326), see [Focus button](#focus-button); an invalid value is ignored with a console warning |
+| `static` | `boolean` | Non-interactive map, e.g. for a preview: no user input and no controls except the attribution, see [Static map](#static-map) |
+| `controls` | `string` | Controls shown on a `static` map, separated by spaces: `zoom`, `focus` (default: none). As a property also an array; an unknown name is ignored with a console warning |
 
 ## Events
 

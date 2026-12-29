@@ -25,6 +25,29 @@ import AddressSearchControl from './controls/AddressSearchControl.js';
 import FocusControl from './controls/FocusControl.js';
 import { getTranslations } from './i18n.js';
 
+/** The names of the controls that `controls` can show on a static map. */
+const STATIC_CONTROLS = ['zoom', 'focus'];
+
+/**
+ * An OpenLayers map whose user input can be switched off as a whole. The interactions stay as they are (active or
+ * not), so the pin, the selection and the edits are kept while the map is static.
+ */
+class SwitchableMap extends Map {
+  /** @type {boolean} whether map events of the user are ignored */
+  inputDisabled = false;
+
+  /**
+   * @param {import('ol/MapBrowserEvent.js').default} event
+   */
+  handleMapBrowserEvent(event) {
+    // pointerup passes, so that a drag that is under way when the map becomes static ends properly
+    if (this.inputDisabled && event.type !== 'pointerup') {
+      return;
+    }
+    super.handleMapBrowserEvent(event);
+  }
+}
+
 export class YioMap extends LitElement {
   static styles = [
     unsafeCSS(style),
@@ -115,6 +138,37 @@ export class YioMap extends LitElement {
         max-width: 300px;
         background-color: transparent;
       }
+
+      /* static: clicks go to the element itself, so they reach an enclosing link or a click handler of the page;
+         only the buttons and the links of the attribution stay clickable
+         (!important: OpenLayers sets pointer-events on its controls inline) */
+      .map.static,
+      .map.static .ol-control {
+        pointer-events: none !important;
+      }
+
+      .map.static .ol-control button,
+      .map.static .ol-control a {
+        pointer-events: auto;
+      }
+
+      .map.static .layer-control,
+      .map.static .ol-address-search,
+      .map.static .ol-rotate,
+      .map.static:not(.show-zoom, .show-focus) .ol-zoom,
+      .map.static:not(.show-zoom) .ol-zoom-in,
+      .map.static:not(.show-zoom) .ol-zoom-out,
+      .map.static:not(.show-focus) .ol-zoom-focus {
+        display: none;
+      }
+
+      .map.static:not(.show-focus) .ol-zoom .ol-zoom-out {
+        border-radius: 0 0 2px 2px;
+      }
+
+      .map.static:not(.show-zoom) .ol-zoom .ol-zoom-focus {
+        border-radius: 2px;
+      }
     `,
   ];
 
@@ -138,12 +192,14 @@ export class YioMap extends LitElement {
     basemapUrls: { type: Object },
     focusExtent: { type: Array },
     theme: { type: String },
+    static: { type: Boolean },
+    controls: { type: String },
   };
 
   /** @type {boolean} */
   notifyNextChange = false;
 
-  /** @type {Map} */
+  /** @type {SwitchableMap} */
   #map = null;
 
   /**
@@ -256,6 +312,16 @@ export class YioMap extends LitElement {
    * @type {FocusControl}
    */
   #focusControl = null;
+
+  /**
+   * @type {boolean} whether the map ignores user input, e.g. as a preview
+   */
+  #static = false;
+
+  /**
+   * @type {string[]} names of the controls shown on a static map
+   */
+  #controls = [];
 
   /**
    * @type {'auto'|'light'|'dark'} the theme attribute
@@ -526,6 +592,66 @@ export class YioMap extends LitElement {
       return;
     }
     this.#updateFocusControl();
+    this.#updateStatic();
+  }
+
+  get static() {
+    return this.#static;
+  }
+
+  /**
+   * A map without user input, e.g. a preview in a link: no pan, zoom, selection, pinning or editing, and no
+   * controls except the attribution and those in `controls`. Can be switched at any time; the pin, the selection
+   * and the edits are kept.
+   * @param {boolean} value
+   */
+  set static(value) {
+    this.#static = !!value;
+    this.#updateStatic();
+  }
+
+  get controls() {
+    return this.#controls;
+  }
+
+  /**
+   * The controls shown on a static map (without `static`, it has no effect).
+   * @param {string|string[]|null} value `zoom` and / or `focus`, as an array or separated by spaces
+   */
+  set controls(value) {
+    const names = Array.isArray(value)
+      ? value
+      : (value ?? '').split(/\s+/).filter(Boolean);
+    this.#controls = names.filter(name => {
+      const known = STATIC_CONTROLS.includes(name);
+      if (!known) {
+        console.warn(
+          `Unknown control '${name}' in controls, expected ${STATIC_CONTROLS.join(' or ')}; ignored.`,
+        );
+      }
+      return known;
+    });
+    this.#updateStatic();
+  }
+
+  /**
+   * Applies `static` and `controls`. The controls are hidden by CSS, not removed: the layer control also holds the
+   * base maps, and the focus button is part of the zoom control.
+   */
+  #updateStatic() {
+    if (!this.#map) return;
+
+    this.#map.inputDisabled = this.#static;
+    if (this.#static && this.#layerControl.displayLayerSelection) {
+      this.#layerControl.displayLayerSelection = false;
+    }
+    const classList = this.shadowRoot.querySelector('.map').classList;
+    classList.toggle('static', this.#static);
+    classList.toggle('show-zoom', this.#controls.includes('zoom'));
+    classList.toggle(
+      'show-focus',
+      this.#controls.includes('focus') && !!this.#focusExtent,
+    );
   }
 
   get webfonts() {
@@ -726,7 +852,7 @@ export class YioMap extends LitElement {
    */
   #createMap() {
     const labels = getTranslations('controls', this.#lang);
-    this.#map = new Map({
+    this.#map = new SwitchableMap({
       controls: defaultControls({
         attribution: false,
         zoomOptions: {
@@ -783,6 +909,7 @@ export class YioMap extends LitElement {
     this.shadowRoot.addEventListener('click', event => event.stopPropagation());
     this.#map.setTarget(target);
     this.#updateTheme();
+    this.#updateStatic();
   }
 
   connectedCallback() {
